@@ -10,7 +10,8 @@
 #   1. fetches bmad-code-org/BMAD-METHOD at exactly <upstream-commit> (no branch float)
 #   2. installs core-tools and method with `npx skills add`, for Claude Code AND Codex
 #      (`.claude/skills` and `.agents/skills`), so the fixture is not Claude-only
-#   3. runs v7's setup.py headlessly, which is what `bmad setup` drives
+#   3. runs v7's setup.py headlessly, which is what `bmad setup` drives, accepting every
+#      question's default
 #
 # Network: GitHub (the fetch, and setup's update check) and npm (`npx skills`). The skills
 # CLI sends install telemetry unless told not to, so it runs with DO_NOT_TRACK=1.
@@ -39,9 +40,24 @@ for module in core-tools method; do
     -a claude-code -a codex -y --copy >/dev/null)
 done
 
-(cd "$proj" && python3 .agents/skills/bmad/scripts/setup.py --project-root . \
-  --skill .agents/skills/bmad --root .agents/skills --root .claude/skills) \
-  > "$dest/setup.json"
+setup() {
+  (cd "$proj" && python3 .agents/skills/bmad/scripts/setup.py --project-root . \
+    --skill .agents/skills/bmad --root .agents/skills --root .claude/skills "$@")
+}
+# v7.2.1's setup refuses to run headlessly with a question unanswered, so every question
+# is answered with its own default, as a user accepting each would.
+setup --list-config-questions > "$dest/questions.json"
+python3 -I - "$dest/questions.json" > "$dest/answers.toml" <<'PY'
+import json, sys
+by = {}
+for q in json.load(open(sys.argv[1], encoding="utf-8")):
+    by.setdefault(q["module"], []).append(q)
+for module, qs in by.items():
+    print(f"[modules.{json.dumps(module)}]")
+    for q in qs:
+        print(f"{json.dumps(q['key'])} = {json.dumps(q['default'])}")
+PY
+setup --module-answers "$dest/answers.toml" > "$dest/setup.json"
 
 echo "make-fixture: built $proj at $(git -C "$src" rev-parse --short HEAD)"
 echo "make-fixture: setup report in $dest/setup.json"

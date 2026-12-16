@@ -24,8 +24,9 @@ an old flat path — is invisible to everything that walks skills, so `check:scr
 `scripts/check-bmod.mjs` runs BMad's `validate_manifests.py` (ADR-0014) over a temp-dir view of
 `skills/` without `_shared/` — the validator otherwise reports `skills/_shared: missing
 bmod.toml`. The view is named `l3io-check-bmod-*`; a passing run removes it, a failing run keeps
-it and prints its path. The validator and the three files it loads from its own directory
-(`setup.py`, `knowledge.py`, `list_templates.py`) come from `scripts/fetch-bmad-tool.mjs <pin>
+it and prints its path. The validator and the six files it loads from its own directory
+(`setup.py`, `knowledge.py`, `list_templates.py`, `bmod_utils.py`, `config_utils.py`,
+`frontmatter.py` at v7.2.1) come from `scripts/fetch-bmad-tool.mjs <pin>
 <path>`: raw.githubusercontent.com at a full commit SHA, each file verified against a SHA-256
 recorded in that script's `KNOWN_TOOLS`, cached outside the repository
 (`$BMAD_TOOL_CACHE`, else `$XDG_CACHE_HOME/l3io-bmad-tools`, else `~/.cache/l3io-bmad-tools`). A
@@ -36,8 +37,8 @@ reading the new files and recording their hashes in the same diff.
 `path` must be a key the host skill's pinned `customize.toml` declares, and its `kind` must
 match that key's shipped default (`scalar` a string, `list` a list of strings, `keyed` a
 non-empty array of tables). v7 halts the render of the whole host skill on an undeclared or
-mistyped team key (`render_skill.py:122-128`, `:301-317`), so a bad entry would break every
-invocation of the user's planner or builder. The six host `customize.toml` files are fetched
+mistyped team key (`render_skill.py:140-151`, `:343-360` at v7.2.1), so a bad entry would break every
+invocation of the user's planner or builder. The host `customize.toml` files are fetched
 through `fetch-bmad-tool.mjs` like the validator, hashes in `KNOWN_TOOLS`;
 `CHECK_BMOD_CUSTOMIZE_DIR` substitutes them in the offline tests.
 
@@ -56,7 +57,8 @@ v7 does not have and retired with it; they stay on `main` for 3.x.
 **`smoke:install` installs the modules into a real v7 project.** `scripts/smoke-install.sh`
 builds one with `tests/fixtures/v7/make-fixture.sh` at the same pin, copies it untouched for the
 "only l3io-pm" case, `npx skills add`s each module folder (repeated `-a` flags) and runs v7's
-`setup.py` headlessly, answering each question with its default. It asserts: every skill lands
+`setup.py` headlessly, answering each question with its default (the fixture's own setup does
+the same, since v7.2.1 refuses a headless run with a question unanswered). It asserts: every skill lands
 in both tool roots; setup lists `lane_count`; no `problems`, no unmet requirement, every record
 found and registered at the package version; a `lane_count` in `_bmad/custom/config.toml`
 resolves; each module's declared `pm_status` (`l3io-pm`, `l3io-util`) is installed under
@@ -64,7 +66,9 @@ resolves; each module's declared `pm_status` (`l3io-pm`, `l3io-util`) is install
 --help` exits 0; the installed doctor's `report-version.py` finds the two copies agreeing, and
 with one copy's version marker changed exits 3 with one finding naming both paths (the copy is
 restored after); a hand-written initiative under the project's `core.output_folder` reads byte-identically through v7's own `tickets.py status` before and after `set-estimate`/`set-actual` with v7 addressing, with the sidecars and `{output_folder}/l3io/events.jsonl` written beside it; after the doctor's `wire`, v7's `render_skill.py` renders `bmad-build` and `bmad-build-auto` with the `build-open`/`build-close` hook commands in place, `unwire` restores both team files byte for byte, and a team `on_complete` planted first makes `wire` exit 3 and stay untouched; with Sofia wired, `spec-align.py` and `facts/ac-dimensions.md` are installed under `_bmad/l3io-pm/scripts/`, her rendered `validate-checks.md` holds our Ticket and Set checks and her session facts our fact file, and `check-pointers --story-file` and `estimate-entries --check` run from the installed paths; `plan-graph.py` is installed, her rendered `board.md` ends with our board hook and her menu lists `l3io-waves` and `l3io-lanes`, `waves` and `lanes` read the hand-written initiative's live `tickets.py status`, and `report --project-root` reads its tickets and actuals, all leaving `tickets.py status` byte-identical; after `wire`, `bmad-retrospective` renders with the `epic-close` command in its rendered `retro-document.md` On Complete, `unwire` restores its team file, a team `on_complete` planted first makes `wire` exit 3 naming both values, and `epic-close` runs from the installed copy leaving `tickets.py status` byte-identical; the installed `l3io-execute`'s `dispatch-plan.py` plans the hand-written initiative over v7's own `tickets.py` on the repo store (no sync, `mark … done` for status, no worktrees, since the project does not commit `_bmad/`) and with a tracker store planted (`sync` first, no `mark` anywhere, every `next --synced`); a 3.x runtime copy planted in `_bmad/scripts/` (the `pm-status/` package and
-the older single file) is gone after setup runs again, while BMad's own `setup.py` there stays;
+the older single file) is gone after setup runs again, while BMad's own allowlist there stays
+(`bmod_utils.py`, `render_skill.py`, `resolve_config.py`; v7.2.1 installs no `setup.py`);
+`bmad-architecture`, retired at v7.2.1, is not installed and wire writes no team file for it;
 with only `l3io-pm`, `l3io-doctor` is an unmet requirement whose install hint selects
 it with `--skill`, and following that hint against this checkout satisfies it. Setup's update
 check (`--source-record`, which reads `bmod.toml` from `main` on GitHub) is reported, not judged:
