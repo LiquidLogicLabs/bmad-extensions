@@ -5,13 +5,13 @@
     "SKILL.md": "04e45571ed3b1af93aba447d7b07c4bdc6ddfd50e0592eaeea3f8278b0d1c873",
     "assets/agent-instructions.md": "c0196415c68262db57bee374c88c38276244cc584dee7b4e496e2e2da41d1fb6",
     "assets/bmad-baseline.json": "2375d48fc02040a966e257e286d63c5999a08b9536a859710a572c672dc46c5d",
-    "assets/bmad-dependencies.json": "b8d636d8701aac67051803555ce186ad5e3f263b5f451e9bba97cff87798bdb2",
+    "assets/bmad-dependencies.json": "14dbd3aab117f285b42609276affbd80103bae16e6d7d478ee48ebcb350cbf28",
     "assets/bmad-install-targets.json": "ceacaac276fe368a2b8e140b8d21751283008f84d1f4c121431e71998fe72c64",
     "assets/help-text.md": "08045820c98450511d63d6cf0b545976d2d8d0f34b921fc39aa60d1ef77a3ce5",
     "assets/module-setup.md": "12ff804b41239654284a978c095470a9cbd1222c041681cdabc35b897d365016",
     "assets/overlays/README.md": "78bbc8925b1378c4fa7e286978fc5c6b16eac085d4a14bae9fd34d4140067d69",
     "assets/overlays/overlay-mode.md": "c09397a0c915f86e7560b9343ab15a9f63cc636bc04b0a61f8b877e88e3fb00d",
-    "assets/wire-in.toml": "833b419559ce94d9c523ab113b8863f998d0049bda819f3d6b5be930dbbf1b27",
+    "assets/wire-in.toml": "a31d70ad6751903f7ebefb8ea0c4025a412d642bdd9470d892d04821f6942b23",
     "bmod.toml": "2c224d2ba4c314f88ebb895b7f5c6d5aeda52ff5584752691ff649c99830888b",
     "customize.toml": "60d30a8af1e956c7a3f9644413710d20f2f3dded2aad6c5145a05d832a866c03",
     "help/help.md": "e05784e15969b0aa1686edb2a6ec2ed72270f78985f44a21ebd59a2f6e09c690",
@@ -64,6 +64,6 @@
     "steps/unwire.md": "48072c2f6728e40afc26ebfbb2564242e67d7e9cd69c4dba4d96d319fef452cc",
     "steps/update-ai-rules.md": "b72f6f3b0790c839b4a0e0238348a2788d839f8591f1b93b96c44f5d98b0f922",
     "steps/version.md": "5d119c3cad638e7c8003dd82c1e5410a8c7d777870fb52409e89e7a1b4c68900",
-    "steps/wire.md": "c30e248bbb1b3c6e8806ce00bd048456a0b97747fe9d3c8d89eb271ca2f9a1c8"
+    "steps/wire.md": "2e1b3c5e9077ebaafc370f6840339d90fe55e8407525941b0abf2850d2a4519d"
   }
 }

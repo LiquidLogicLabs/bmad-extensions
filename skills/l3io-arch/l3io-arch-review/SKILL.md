@@ -10,9 +10,12 @@ are the single source of truth in `scripts/standards/standards-*.md`; you do not
 you apply and cite them.
 
 Most of this module runs **inside BMad's own skills**, not here (ADR-0017, spec §14.3). Once
-`/l3io-doctor wire` has run, `bmad-architecture` consults the standards as an external source,
-applies the documentation standard, and runs l3io's design review
-(`scripts/reviewers/epic-design-review.md`) at every Reviewer Gate; and five engineering lenses
+`/l3io-doctor wire` has run, Winston (`bmad-agent-architect`) holds the core standards as a
+session fact and offers l3io's design review (`scripts/reviewers/epic-design-review.md`) on his
+menu as `l3io-design-review`; `bmad-facilitate`, the engine he runs every architecture document
+in, consults the standards as an external source, applies the documentation standard, and runs
+the design review as a finalize reviewer at the depth its Review runs (Standard and Thorough,
+not Quick), each for architecture documents only; and five engineering lenses
 (`scripts/lenses/l3io-*.md`) run in `bmad-review` and in every thorough review of
 `bmad-code-review`, `bmad-build` and `bmad-build-auto`. Every one of those files is declared in
 `bmod.toml`, so `bmad setup l3io-arch` installs it under `{project-root}/_bmad/l3io-arch/scripts/`
@@ -46,7 +49,7 @@ An absent `modules.l3io-arch` section is normal and is **not** a first-run trigg
 module declares no required settings. Load `assets/module-setup.md` only when the user
 explicitly passes `setup` or `configure`.
 
-1. **Is it wired?** `{project-root}/_bmad/custom/bmad-architecture.toml` naming
+1. **Is it wired?** `{project-root}/_bmad/custom/bmad-facilitate.toml` naming
    `_bmad/l3io-arch/scripts/` means `/l3io-doctor wire` has attached this module to BMad's
    skills. If it does not, say so once and offer `/l3io-doctor wire` (it needs `l3io-util`).
 2. **Always load** `scripts/standards/standards-core.md` (the universal charter).
@@ -60,12 +63,15 @@ explicitly passes `setup` or `configure`.
 4. **Route by intent** (ask if ambiguous). An argument that is not one of these words is still
    read as intent, never rejected:
 
-### `design` — design guardrails run inside `bmad-architecture`
+### `design` — design guardrails run inside Winston's documents
 
-This is no longer a workflow of its own. Hand the user to `bmad-architecture` (create or
-update intent): once wired it consults the standards before every stack, dependency, logging
-and deployment call, holds fuller documents to §10, and runs l3io's design review as a finalize
-reviewer, so its own spine, AD blocks and diagrams carry the guardrails. Unwired, offer
+This is no longer a workflow of its own. Hand the user to Winston (`bmad-agent-architect`),
+asking for the architecture document the work needs (create or update); he runs it in
+`bmad-facilitate`. Once wired, that run consults the standards before every stack, dependency,
+logging and deployment call, holds the document to §10, and runs l3io's design review as a
+finalize reviewer, so its `AD-n` blocks and diagrams carry the guardrails. The review runs at
+facilitate's Review depth: in Standard and Thorough, not in a Quick (fast-mode) run, so it is
+not a hard gate; Winston's `l3io-design-review` menu item runs it on demand. Unwired, offer
 `/l3io-doctor wire` first. Record each load-bearing call it surfaces with `decision` below.
 
 ### `review` — an architectural review through `bmad-review`
@@ -76,8 +82,8 @@ installed. Then roll its findings up with `references/review-report.md`, grading
 **BLOCKER / MAJOR / MINOR** against the principle it cites: BLOCKER and MAJOR must be resolved
 or ADR-justified; MINOR defers to Sofia's backlog. Unwired, the lenses are not in
 `bmad-review`: load each `scripts/lenses/l3io-*.md` yourself and follow it, then roll up the
-same way. To review an architecture spine, `bmad-architecture`'s Validate intent runs the same
-design review this module wires into its Reviewer Gate.
+same way. To review an architecture document, ask Winston for `l3io-design-review`, or to
+validate it: facilitate's read-only Validate runs the same design review in its Review phase.
 
 ### `decision` — decision support
 

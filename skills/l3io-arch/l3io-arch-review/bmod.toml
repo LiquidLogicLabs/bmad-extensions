@@ -7,7 +7,7 @@ required_skills = [
 ]
 pre_install_message = ""
 post_install_message = """l3io-arch is installed.
-Run /l3io-doctor wire to attach the standards to BMad: bmad-architecture's guardrails and design review, and five engineering lenses in bmad-review and every thorough code review.
+Run /l3io-doctor wire to attach the standards to BMad: guardrails and a design review for Winston's architecture documents (bmad-agent-architect, run in bmad-facilitate), and five engineering lenses in bmad-review and every thorough code review.
 Use /l3io-arch-review to record an architecture or technology decision (ADR), or for a standards review.
 The standards are the single source of truth in the skill's scripts/standards/standards-*.md. Active stack overlays: python, nodejs, dotnet, github-actions, docker, powershell, shell."""
 

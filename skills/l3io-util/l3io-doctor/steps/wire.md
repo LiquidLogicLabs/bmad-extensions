@@ -34,20 +34,31 @@ What it adds (`assets/wire-in.toml`):
 | `l3io-menu-waves` | `bmad-agent-po.toml` | `agent.menu` (code `l3io-waves`) | a Sofia menu item running `l3io-plan` in waves mode |
 | `l3io-menu-lanes` | `bmad-agent-po.toml` | `agent.menu` (code `l3io-lanes`) | a Sofia menu item running `l3io-plan` in lanes mode |
 | `l3io-epic-close` | `bmad-retrospective.toml` | `workflow.on_complete` | after the retrospective is saved: the epic's actuals, the retrospective's own spend as the closure actual, its verdict, one closure calibration sample, and a commit of them (`epic-close`); writes no status |
-| `l3io-fact-spec-sync` | `bmad-retrospective.toml` | `workflow.persistent_facts` | the epic-closure spec sync: decision records go to `docs/adr/`, and a decision that departs from an architecture spec becomes a spec-reconciliation action item, applied by the user through `bmad-architecture` (`facts/spec-sync.md`) |
+| `l3io-fact-spec-sync` | `bmad-retrospective.toml` | `workflow.persistent_facts` | the epic-closure spec sync: decision records go to `docs/adr/`, and a decision that departs from an architecture spec becomes a spec-reconciliation action item, applied by the user through Winston's update of that document (`facts/spec-sync.md`) |
 | `l3io-lens-<viewpoint>-review` (11) | `bmad-review.toml` | `workflow.lenses` (codes `l3io-…`) | the eleven review lenses: `l3io-design-integrity`, `l3io-testability`, `l3io-dependency-policy`, `l3io-observability`, `l3io-stack-rules` (`l3io-arch`) and `l3io-threat-external`, `l3io-threat-insider`, `l3io-threat-chaos`, `l3io-threat-abuse`, `l3io-threat-design`, `l3io-ai-poisoning` (`l3io-sec`), the last chained `after` the external attacker |
 | `l3io-lens-<viewpoint>-code-review`, `-build`, `-build-auto` (11 each) | `bmad-code-review.toml`, `bmad-build.toml`, `bmad-build-auto.toml` | `workflow.thorough_lenses` (ids `l3io-…`) | the same eleven, in every `thorough` review; the quick review stays BMad's |
 
-l3io-arch's design review, standards source and documentation standard have no entry at BMad
-v7.2.1: their host, `bmad-architecture`, is retired there, and they are re-homed in a later
-release. A team file a previous `wire` wrote for it is still removed by `unwire`.
+| `l3io-arch-design-review` | `bmad-facilitate.toml` | `workflow.finalize_reviewers` | l3io's design review (`reviewers/epic-design-review.md`), run beside facilitate's rubric walker in Standard and Thorough depth, not in Quick |
+| `l3io-arch-standards-source` | `bmad-facilitate.toml` | `workflow.external_sources` | consult the standards (`standards/`) before a stack, dependency, logging or deployment call |
+| `l3io-arch-doc-standard` | `bmad-facilitate.toml` | `workflow.doc_standards` | the documentation standard (`standards-core.md` §10), beside BMad's own |
+| `l3io-arch-standards-fact` | `bmad-agent-architect.toml` | `agent.persistent_facts` | the core standards as a session fact for Winston |
+| `l3io-arch-menu-design-review` | `bmad-agent-architect.toml` | `agent.menu` (code `l3io-design-review`) | a Winston menu item running the design review on demand, at any depth |
+
+`bmad-facilitate` runs every facilitated document, PRDs, UX and briefs included, so each of
+its three l3io-arch entries opens with a scope sentence: it applies only to a document whose
+frontmatter `template:` is one of Winston's architecture templates (`arch-spine`, `arch-epic`,
+`arch-enterprise`, `solution-design`, `api-design`, `tech-evaluation`, `migration-plan`,
+`production-readiness`, `decision-record`). The design review is therefore not a hard gate:
+it runs at the depth facilitate's Review runs.
+A legacy `bmad-architecture.toml` an earlier `wire` wrote (retired at v7.2.1) is still removed by `unwire`.
 
 Each entry names a file under `{project-root}/_bmad/<module>/scripts/`, which `bmad setup
 <module>` installs from the files that module declares, and carries `requires = "<module>"`:
 while that module's file is absent the entry is `skipped` and nothing is written for it.
 The `l3io-pm` hooks call `pm_status/__main__.py`, `spec-align.py` or `plan-graph.py`, or name a fact
-file under `facts/`; the menu items need `l3io-pm` the same way. The engineering lenses need
-`l3io-arch` (`lenses/`); the threat lenses need `l3io-sec` (`lenses/`).
+file under `facts/`; Sofia's menu items need `l3io-pm` the same way. The engineering lenses,
+the design review, the standards and Winston's menu item need `l3io-arch` (`lenses/`,
+`reviewers/`, `standards/`); the threat lenses need `l3io-sec` (`lenses/`).
 Every hook that writes commits the l3io files it wrote and nothing else, so the next
 `bmad-build-auto` still starts on a clean tree; the two checks, the waves and lanes views and the
 lenses only read.

@@ -13,7 +13,7 @@
     "scripts/close-commit.py": "272d23d0fdfcc271a643ec2aba648cb2a877a0b08b8a1d9ec0ca26e506d02ddd",
     "scripts/dispatch-plan.py": "b9531ade6641707fcfb4af9ef18ca503a7a9a72b2f80902f443e38efa0dd7224",
     "scripts/facts/ac-dimensions.md": "89d2579b8cb9a445617d0b1b4fe4d9f6a54ac1940f9d149030785f36149d3c09",
-    "scripts/facts/spec-sync.md": "0e3d00d9db46ee9203ced7101cb06ca01d3f2261d538c0dea117d4563ae9cbe7",
+    "scripts/facts/spec-sync.md": "3154fca1995f1e398a622c2cc2135beb8498870417d1af7d3f522f7594171f56",
     "scripts/pm_status/__init__.py": "c1160cd0055d5c468314ca906ce876d219bfbbac05835ed9ec2dba5ccb2c8ac8",
     "scripts/pm_status/__main__.py": "a8a11d583b4ebf358c21514ccd564de8c4f2f8824a986a55ed823a0bb891cfce",
     "scripts/pm_status/adr/__init__.py": "2629275f52320ce965b61bee43ed9a1442c946736992eec6f1d6e124b6f70a37",
@@ -41,7 +41,7 @@
     "steps/execute/step-02-resolve.md": "aa66e66dda35d2917b44531e8fc0d6c486ce19c29b4a2fc044c5b3f435b7b84a",
     "steps/execute/step-03-sync.md": "94e75c06083cc7ea2674a906ffb4b18bfbc68a2c318d7068d71fafe3909d2e59",
     "steps/execute/step-04-dispatch.md": "279730f5a32e36eabaae0bd8e24c26aed67cc183284047371ea3707a7e8910d7",
-    "steps/execute/step-05-close.md": "c296ffe271293301df1e29c2b1e753e3ba3f4ef5c16a27e9bec9ee9f867c8044",
+    "steps/execute/step-05-close.md": "eb1a390099ac35c8ac62ee34b8a37b337d41f7e1a53aac135512bbd6f5d11511",
     "steps/shared/step-00-activate.md": "150254962aa1f1b0581608dc13a54cd0d8dce25ba7b4a1ffa2ee223447a24ecc"
   }
 }

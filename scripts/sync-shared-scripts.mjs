@@ -366,7 +366,7 @@ function pmStatusDeclarers() {
 // An entry ending in `/` declares every file under that directory of the skill, so a lens or a
 // standard added there is installed without an edit here: l3io-arch-review's lenses, standards
 // and design review, and l3io-sec-redteam's threat lenses, which bmad-review, the thorough code
-// review and bmad-architecture load from `_bmad/<module>/scripts/` once wired.
+// review, bmad-facilitate and Winston load from `_bmad/<module>/scripts/` once wired.
 const DECLARED_EXTRAS = {
   "l3io-execute": ["scripts/facts/ac-dimensions.md", "scripts/facts/spec-sync.md", "scripts/spec-align.py"],
   "l3io-plan": ["scripts/plan-graph.py"],

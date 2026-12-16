@@ -59,6 +59,21 @@ export const KNOWN_TOOLS = {
     // facilitate carries finalize_reviewers/external_sources/doc_standards, Winston persistent_facts.
     "skills/core-tools/bmad-facilitate/customize.toml": "acd34eced894cac89b037ede29ff180a814747b02aad00cce7d9546d39741ac1",
     "skills/method/bmad-agent-architect/customize.toml": "423c7072de6f09b1c2c9a4591cfac6b9fa11463a1adc6e765a965c8a2e78b41d",
+    // method's document templates the l3io-arch facilitate entries are scoped by (D1): the
+    // architecture templates they name, and three they must leave alone (PRD, UX, brief).
+    // tests/l3io-doctor/test-lenses.py reads each one's `template:` id and `agents:`.
+    "skills/method/bmod-method/doc-templates/template-arch-spine.md": "618b1004f48dd4b48cfd84bc0baca21896c6b45e74613c53071921707e5269c3",
+    "skills/method/bmod-method/doc-templates/template-arch-epic.md": "66efdee99c83be7cfd52f49272796c39b3d37f7de3341be3d99f32afee0b5744",
+    "skills/method/bmod-method/doc-templates/template-arch-enterprise.md": "15d914f0e98edbf24c838ac37cbe86248c75114132d045463485ba1026f8b195",
+    "skills/method/bmod-method/doc-templates/template-solution-design.md": "5f075dbb1de05066e53c93cc235e1f5195dce30dd3b05cf07356290d2b3b54c8",
+    "skills/method/bmod-method/doc-templates/template-api-design.md": "9c079a07e335599721fff937dc47a2f500e85f20f080f9ffa5c378f816a5a909",
+    "skills/method/bmod-method/doc-templates/template-tech-evaluation.md": "3bb352e116fd4cb8a5d69c3d5c618137e4c32ee86887ede4bdc630739209fe5e",
+    "skills/method/bmod-method/doc-templates/template-migration-plan.md": "e6f69ff99ca64a284061769426ee4dc0c9d6cef08038567782bf863d658e4cc9",
+    "skills/method/bmod-method/doc-templates/template-production-readiness.md": "22926be65eb8fdfe8ccb18daee6e66e86cd4ccb953c7213bbc94bd98db7b0a29",
+    "skills/method/bmod-method/doc-templates/template-decision-record.md": "12821310242ca0d36b04880679477d3d0633df9547b8c16e53acbbc3131fbd2b",
+    "skills/method/bmod-method/doc-templates/template-prd.md": "f1378b02ce143693e4c00267565cdd9510954efd6e60523e9116ee56539295f7",
+    "skills/method/bmod-method/doc-templates/template-ux-epic.md": "efc39acff3d13987b632cd2fc0fb27afb4a5783cb7147ce4145fbe31e7bdacac",
+    "skills/method/bmod-method/doc-templates/template-brief.md": "83629ca753557d784e5fee078c5ef468857a4f96089cd841d7ccc728943e7d8a",
     // method's own v6 -> v7 migration, which l3io-pm's migration-1 must follow: the engine
     // suite lists both through knowledge.py to show the order `bmad migrate` offers them in.
     "skills/method/bmod-method/migration-1.toml": "14aa75b4e4f720ee67882f2719b6b0df4e3522f6dbec0d8fba23cafa783ff6ce",

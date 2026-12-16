@@ -1159,21 +1159,81 @@ Review by inspection only. Do not modify code, run builds or tests, or invoke qu
 """
 
 # --------------------------------------------------------------------------------------------
-# l3io-arch-review has no entry here at BMad v7.2.1. Its design review, standards source and
-# documentation standard were wired into bmad-architecture, which v7.2.1 retires
-# (bmod-method/retired.toml); a team file for a retired skill configures nothing, so the three
-# entries are withdrawn rather than written. Re-homing them on bmad-facilitate and Winston
-# (bmad-agent-architect) is task C of docs/superpowers/plans/2026-12-16-v7.2.1-alignment.md.
+# l3io-arch-review joins BMad's architecture work (D1 of docs/superpowers/plans/
+# 2026-12-16-v7.2.1-alignment.md). v7.2.1 retired bmad-architecture (bmod-method/retired.toml):
+# Winston (bmad-agent-architect) hands every architecture document's create, update and validate
+# to bmad-facilitate, and his customize.toml:50 says reviewers and doc standards are set on
+# facilitate. Facilitate is the engine for EVERY facilitated document, PRDs, UX and briefs
+# included, and its lists carry no per-template selector (customize.toml:20-33), so each value
+# here opens with the same scope sentence naming the architecture templates by the `template:`
+# id the document carries in its frontmatter (SKILL.md "Create and resume"; update-validate.md:11).
+# tests/l3io-doctor/test-lenses.py holds every facilitate entry to that one set.
+#
+# The design review is a finalize reviewer, so it runs at whatever depth facilitate runs Review
+# (references/finalize.md:7-19): folded into the combined pass in Standard, its own subagent in
+# Thorough, and NOT in Quick. It is no longer a hard gate. The standards are an external source,
+# consulted on demand (customize.toml:22-24); the documentation standard is plain text, so it
+# applies in every depth tier (:26-27, finalize.md:9). All three are lists that append, so none
+# can collide with a team's own value, and BMad's default doc standard is kept.
+#
+# On Winston, the core standards are a session fact (persistent_facts, customize.toml:26-28),
+# and a menu item runs the design review on demand at any depth (menu, :43-46). Facilitate,
+# Winston and bmad-review resolve through resolve_customization.py, which ignores an undeclared
+# key rather than halting; check:bmod still judges these entries against the pinned files.
 # --------------------------------------------------------------------------------------------
+
+[[entry]]
+id = "l3io-arch-design-review"
+skill = "bmad-facilitate"
+kind = "list"
+path = "workflow.finalize_reviewers"
+requires = "l3io-arch"
+value = "l3io design review (l3io-arch). Applies only to an architecture document: one whose frontmatter `template:` is `arch-spine`, `arch-epic`, `arch-enterprise`, `solution-design`, `api-design`, `tech-evaluation`, `migration-plan`, `production-readiness` or `decision-record`. For any other document, or one with no `template:`, ignore this entry. When it applies, read `{project-root}/_bmad/l3io-arch/scripts/reviewers/epic-design-review.md` completely and review the document as it instructs."
+
+[[entry]]
+id = "l3io-arch-standards-source"
+skill = "bmad-facilitate"
+kind = "list"
+path = "workflow.external_sources"
+requires = "l3io-arch"
+value = "l3io engineering standards (l3io-arch). Applies only to an architecture document: one whose frontmatter `template:` is `arch-spine`, `arch-epic`, `arch-enterprise`, `solution-design`, `api-design`, `tech-evaluation`, `migration-plan`, `production-readiness` or `decision-record`. For any other document, or one with no `template:`, ignore this entry. When choosing a stack, a dependency, a runtime or base image, a logging approach or a deployment mode, or when drawing a module boundary, consult `{project-root}/_bmad/l3io-arch/scripts/standards/standards-core.md` before recommending, plus the overlay beside it for each stack in play (`standards-python.md`, `standards-nodejs.md`, `standards-dotnet.md`, `standards-github-actions.md`, `standards-docker.md`, `standards-powershell.md`, `standards-shell.md`). Commit only to what they allow, or record the departure as an AD naming the principle it departs from."
+
+[[entry]]
+id = "l3io-arch-doc-standard"
+skill = "bmad-facilitate"
+kind = "list"
+path = "workflow.doc_standards"
+requires = "l3io-arch"
+value = "l3io documentation standard (l3io-arch). Applies only to an architecture document: one whose frontmatter `template:` is `arch-spine`, `arch-epic`, `arch-enterprise`, `solution-design`, `api-design`, `tech-evaluation`, `migration-plan`, `production-readiness` or `decision-record`. For any other document, or one with no `template:`, ignore this entry. When it applies (`{project-root}/_bmad/l3io-arch/scripts/standards/standards-core.md` §10): the document says which axes it serves (architectural, developer, operational, API), carries a context view and a flow diagram wherever a flow is non-trivial, in Mermaid (ASCII only where Mermaid cannot render), leveled C4-style, and names where it sits in the project's documentation."
+
+[[entry]]
+id = "l3io-arch-standards-fact"
+skill = "bmad-agent-architect"
+kind = "list"
+path = "agent.persistent_facts"
+requires = "l3io-arch"
+value = "file:{project-root}/_bmad/l3io-arch/scripts/standards/standards-core.md"
+
+[[entry]]
+id = "l3io-arch-menu-design-review"
+skill = "bmad-agent-architect"
+kind = "keyed"
+path = "agent.menu"
+requires = "l3io-arch"
+
+[entry.value]
+code = "l3io-design-review"
+description = "l3io design review of an architecture document against the engineering standards"
+prompt = "Run l3io's design review on the architecture document the user names: read `{project-root}/_bmad/l3io-arch/scripts/reviewers/epic-design-review.md` completely and follow it as your review instructions, then present the findings by severity. Do not edit the document; offer an update through bmad-facilitate for the findings the user accepts, and `/l3io-arch-review decision` for each that needs a recorded decision."
 
 # --------------------------------------------------------------------------------------------
 # The epic-closure spec sync, beside bmad-retrospective's decision records. The retrospective
 # proposes decision records and spec reconciliations and writes only the records the user
-# approves (references/acceptance-verdict.md:16-25, workflow.md:101), so no hook of ours may
+# approves (references/acceptance-verdict.md:21-27, workflow.md:102), so no hook of ours may
 # edit a spec there. This fact steers its records into docs/adr/ and makes an accepted
 # departure from an architecture spec an explicit reconciliation item, which the user applies
-# through the architect's update of that spec. persistent_facts is a list
-# (customize.toml:33), so it composes with the team's own facts and with l3io-epic-close.
+# through Winston's update of that spec, which runs in bmad-facilitate beside the design review.
+# persistent_facts is a list (customize.toml:33), so it composes with the team's own facts and with l3io-epic-close.
 # --------------------------------------------------------------------------------------------
 
 [[entry]]

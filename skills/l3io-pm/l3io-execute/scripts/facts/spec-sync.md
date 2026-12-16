@@ -13,6 +13,7 @@ A standing fact for `bmad-retrospective`, added by `/l3io-doctor wire`. It repla
   sentence the as-built contradicts, the replacement text, and the decision record or commit
   that justifies it. Mark it a spec reconciliation awaiting the user.
 - **You do not edit the spec.** The retrospective's only writes are its document and the
-  decision records the user approved. The user applies a spec reconciliation through
-  `bmad-architecture` (its Validate or update intent), where l3io's design review runs as a
-  finalize reviewer, and every edit there is confirmed after it lands.
+  decision records the user approved. The user applies a spec reconciliation by asking Winston
+  (`bmad-agent-architect`) to update that architecture document; the update runs in
+  `bmad-facilitate`, where l3io's design review runs as a finalize reviewer, and every edit
+  there is confirmed after it lands.

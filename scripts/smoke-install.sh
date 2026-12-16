@@ -432,8 +432,9 @@ info "refusal: $(grep refused "$work/wire-retro-planted.txt" | head -n 1 | cut -
 # a file its module declares. v7's renderer must still render every thorough-review host with
 # all eleven in place, v7's resolver must list them in bmad-review's merged lenses (AI poisoning
 # after the external attacker), and unwire must restore every team file (R15). v7.2.1 retires
-# bmad-architecture, so the design review's former host is not installed and wire writes no file
-# for it; its new hosts are task C of the v7.2.1 alignment plan.
+# bmad-architecture: l3io-arch's design review, standards source and documentation standard go
+# to bmad-facilitate (each scoped to architecture templates), the standards fact and the review
+# menu item to Winston, and v7's own `resolve_customization.py --check` must pass over both.
 lens_codes="l3io-design-integrity l3io-testability l3io-dependency-policy l3io-observability \
 l3io-stack-rules l3io-threat-external l3io-threat-insider l3io-threat-chaos l3io-threat-abuse \
 l3io-threat-design l3io-ai-poisoning"
@@ -468,6 +469,32 @@ for host in bmad-code-review bmad-build bmad-build-auto; do
 done
 check "bmad-architecture is not installed at this pin, and wire wrote no team file for it" \
   "[ ! -e '$proj/.claude/skills/bmad-architecture' ] && [ ! -e '$custom/bmad-architecture.toml' ]"
+resolve_as() { # <skill> <key>: its merged [<key>], as the skill itself resolves it
+  (cd "$proj" && uv run --quiet --no-project _bmad/scripts/resolve_customization.py \
+    --skill ".claude/skills/$1" --project-root . --key "$2")
+}
+for host in bmad-facilitate bmad-agent-architect; do
+  check "v7's resolve_customization.py --check passes over the wired $host team file" \
+    "(cd '$proj' && uv run --quiet --no-project _bmad/scripts/resolve_customization.py \
+        --skill .claude/skills/$host --project-root . --check > '$work/check-$host.json') \
+       && jq -e '.ok == true and (.checked_files | length) > 0' '$work/check-$host.json' >/dev/null"
+done
+resolve_as bmad-facilitate workflow > "$work/resolved-facilitate.json" || true
+check "bmad-facilitate merges the design review, standards source and doc standard, BMad's own kept" \
+  "jq -e '(.workflow.finalize_reviewers | map(select(contains(\"epic-design-review.md\"))) | length == 1) \
+       and (.workflow.external_sources | map(select(startswith(\"l3io engineering standards\"))) | length == 1) \
+       and (.workflow.doc_standards | index(\"skill:bmad-review lenses=structure,prose\") != null) \
+       and (.workflow.doc_standards | map(select(startswith(\"l3io documentation standard\"))) | length == 1)' \
+     '$work/resolved-facilitate.json' >/dev/null"
+check "... and every l3io value there is scoped to architecture templates" \
+  "jq -e '[.workflow.finalize_reviewers[], .workflow.external_sources[], .workflow.doc_standards[] \
+       | select(startswith(\"l3io \"))] | length == 3 and all(contains(\"Applies only to an architecture document\"))' \
+     '$work/resolved-facilitate.json' >/dev/null"
+resolve_as bmad-agent-architect agent > "$work/resolved-architect.json" || true
+check "Winston merges the standards fact and the l3io-design-review menu item" \
+  "jq -e '(.agent.persistent_facts | index(\"file:{project-root}/_bmad/l3io-arch/scripts/standards/standards-core.md\") != null) \
+       and ([.agent.menu[] | select(.code == \"l3io-design-review\")] | length == 1)' \
+     '$work/resolved-architect.json' >/dev/null"
 check "bmad-retrospective renders with the spec-sync fact beside epic-close" \
   "grep -q 'facts/spec-sync.md' '$retro_team' && render bmad-retrospective > '$work/render-retro-lenses.md'"
 (cd "$proj" && uv run --quiet "$wire_py" unwire --project-root . >/dev/null) || true

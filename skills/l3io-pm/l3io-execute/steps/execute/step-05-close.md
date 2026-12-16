@@ -111,7 +111,8 @@ and why; and `uv run {pm_status} report --project-root {project-root} --initiati
 {run_plan.initiative}` for the actuals.
 
 The epic architecture gate and the write-back of accepted spec departures are not part of this
-run: an epic design review belongs with `bmad-architecture`, and decision records with
+run: an epic design review belongs with Winston (`bmad-agent-architect`), whose architecture
+documents run l3io's design review in `bmad-facilitate`, and decision records with
 `bmad-retrospective`'s own.
 
 ## 6. Output
