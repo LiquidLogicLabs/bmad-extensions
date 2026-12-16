@@ -51,7 +51,7 @@
     "scripts/report-version.py": "e19dd64c70b831c6d0a6a7dc21209afc41316607caa0ae9161915c0e03ab8b64",
     "scripts/spec-align.py": "e2db889fb847f1647d374866f55a5c2636ea3c180bcc34d2df39b2605a4fa0c1",
     "scripts/state-record.py": "05f215c124a1e1b50801760868cd8389b19d8808bab97f1b6f7d813dcef100fc",
-    "scripts/wire-in.py": "d9906f61123a578d3735a5488b1347b5abb71b88ee8d6d5720f9c8f4ca88b9f2",
+    "scripts/wire-in.py": "13125f7a9a476d1e0bc163f09f03fce9fd0e1950a3e86b403d2414182456b30e",
     "scripts/write-module-config.py": "fdc0e81cda51221599907b9023a096b0570e096b7d921fb0c1db2050afa7a80f",
     "steps/check-deps.md": "194b3ee5c5beac11bd0e1998ac3c1ef647431eb66c6dc5a8571b8dd41700567a",
     "steps/clean-legacy.md": "7d5a8946126b1335367e2db66d17eaf52d67fe8fa7fa4daeaf27bf7bf563b9d5",
@@ -64,6 +64,6 @@
     "steps/unwire.md": "48072c2f6728e40afc26ebfbb2564242e67d7e9cd69c4dba4d96d319fef452cc",
     "steps/update-ai-rules.md": "b72f6f3b0790c839b4a0e0238348a2788d839f8591f1b93b96c44f5d98b0f922",
     "steps/version.md": "5d119c3cad638e7c8003dd82c1e5410a8c7d777870fb52409e89e7a1b4c68900",
-    "steps/wire.md": "c6a43426053733c157851f8b5f6471a6c6de48c6f878663573356af918aea384"
+    "steps/wire.md": "c30e248bbb1b3c6e8806ce00bd048456a0b97747fe9d3c8d89eb271ca2f9a1c8"
   }
 }

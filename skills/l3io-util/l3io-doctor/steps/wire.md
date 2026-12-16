@@ -70,5 +70,10 @@ Then:
   2. clear the team's value, then run `/l3io-doctor wire` again.
   A `refused` line saying a key "is not an array" or "is not a table" means the team file
   holds that key in a different shape; show it to the user rather than editing it.
+  A `refused` line naming `_bmad/custom/rules.toml` means a team rule matching that skill
+  already sets the hook, and a skill's own file merges after the rules, so writing ours
+  would silently beat it. The ways out are the same, applied to the rule: compose the two
+  in it, or narrow its `match` so it no longer covers that skill. Wire never edits
+  `rules.toml`; a `present` or `yielded` line naming it means the rule already holds ours.
 - Exit 2 → `FAILED: <the script's stderr>`. A team file that is not valid TOML is named
   there, and nothing at all was written.

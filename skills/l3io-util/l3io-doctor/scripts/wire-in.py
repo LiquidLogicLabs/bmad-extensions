@@ -37,6 +37,20 @@ under `{project-root}/_bmad/<module>/scripts/`. It is `skipped`, with nothing wr
 that script is absent: a hook naming a command the project cannot run would fail inside
 every invocation of the host skill. Run `wire` again after setting the module up.
 
+Team rules (`_bmad/custom/rules.toml`)
+--------------------------------------
+BMad v7.2.1 adds a cross-skill team layer: `[[rules]]` tables, each with `match` (fnmatch
+globs over skill names, default every skill) and a `[rules.workflow]` / `[rules.agent]`
+payload. For each skill a matching rule merges BEFORE that skill's `<skill>.toml`
+(`config_utils.load_customization_for_roots`, :1450-1495 at v7.2.1), so a value we write
+into `<skill>.toml` silently beats a rule the team set for that key. Before writing, wire
+therefore reads `rules.toml` and treats a matching rule's value like a team value: a
+different single-value hook is `refused` naming the rule, an equal one is `present`, a list
+value the rule already holds is `present` (writing it again would list it twice), and a
+keyed entry the rule holds under our identity is `yielded`. A hook an earlier wire already
+wrote over a rule is reported `refused` too, since it is overriding the team's rule now.
+`rules.user.toml` is a person's layer, merged after `<skill>.toml`; it is not read here.
+
 Byte-exact unwire
 -----------------
 The ledger (`{output_folder}/l3io/wire-in.json`) keeps, per file, the bytes it held before
@@ -52,6 +66,7 @@ entries, everything else applied -- 2 usage, an invalid entries file, or a TOML 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
@@ -59,6 +74,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +101,8 @@ REQUIRES = {
     "l3io-sec": "_bmad/l3io-sec/scripts/lenses/l3io-threat-external.md",
 }
 DEFAULT_ENTRIES = Path(__file__).resolve().parent.parent / "assets" / "wire-in.toml"
+RULES_REL = "_bmad/custom/rules.toml"
+RULE_SURFACES = ("agent", "workflow")
 
 
 class UsageError(Exception):
@@ -223,6 +241,92 @@ def load_entries(path: Path, include_test_only: bool) -> list[dict]:
     return entries
 
 
+# --------------------------------------------------------------------------- team rules
+
+
+def load_team_rules(root: Path) -> list[tuple[str, tuple[str, ...], dict]]:
+    """`[[rules]]` from the team's `_bmad/custom/rules.toml`: (label, patterns, payload).
+
+    Read the way v7 reads it (`config_utils._parse_rules_data` at v7.2.1): `match` absent
+    means every skill, a string is one pattern, a list several. A file v7 would refuse is a
+    usage error here too, because the team's every render already fails on it.
+    """
+    path = root / RULES_REL
+    if not path.is_file():
+        return []
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
+        raise UsageError(f"{RULES_REL}: not valid TOML, nothing written: {err}") from err
+    raw = data.get("rules", [])
+    if not isinstance(raw, list):
+        raise UsageError(f"{RULES_REL}: `rules` must be an array of tables ([[rules]])")
+    out = []
+    for i, rule in enumerate(raw):
+        if not isinstance(rule, dict):
+            raise UsageError(f"{RULES_REL}: rules[{i}] must be a table")
+        match = rule.get("match", "*")
+        patterns = (match,) if isinstance(match, str) else match
+        if (not isinstance(patterns, (list, tuple)) or not patterns
+                or not all(isinstance(x, str) and x.strip() for x in patterns)):
+            raise UsageError(f"{RULES_REL}: rules[{i}].match must be a pattern string or a "
+                             f"non-empty list of them")
+        rid = rule.get("id")
+        label = f"rule {rid!r}" if isinstance(rid, str) and rid.strip() else f"rules[{i}]"
+        payload = {k: rule[k] for k in RULE_SURFACES if isinstance(rule.get(k), dict)}
+        out.append((label, tuple(x.strip() for x in patterns), payload))
+    return out
+
+
+def rule_values(rules, skill: str, dotted: str) -> list[tuple[str, Any]]:
+    """(label, value) for each rule matching `skill` that sets `dotted`, in merge order."""
+    found = []
+    for label, patterns, payload in rules:
+        if not any(fnmatch.fnmatchcase(skill, pat) for pat in patterns):
+            continue
+        node: Any = payload
+        for part in dotted.split("."):
+            if not isinstance(node, dict) or part not in node:
+                break
+            node = node[part]
+        else:
+            found.append((label, node))
+    return found
+
+
+def rule_conflict(e: dict, mine: dict | None, have: Any, rules) -> tuple[str, str] | None:
+    """(status, detail) when a matching team rule already decides this entry, else None."""
+    dotted, kind, where = e["path"], e["kind"], f"{RULES_REL} ({{}})"
+    for label, value in reversed(rule_values(rules, e["skill"], dotted)):
+        src = where.format(label)
+        if kind == "keyed":
+            if isinstance(value, list) and any(
+                    isinstance(item, dict) and item.get(e["field"]) == e["ident"]
+                    for item in value) and not mine:
+                return "yielded", (f"{dotted} already holds a team entry with "
+                                   f"{e['field']}={e['ident']} from {src}; the team's wins")
+        elif kind == "list":
+            if isinstance(value, list) and e["value"] in value and not mine:
+                return "present", f"{dotted} already holds {e['value']!r} from {src} (the team's)"
+        else:
+            # A skill's own file merges after rules.toml, so a value the team already sets
+            # there -- even "" -- has overridden the rule; only nothing, or ours, is judged.
+            ours_there = bool(mine) and have == e["value"]
+            if (have is not None and not ours_there) or not isinstance(value, str) or not value:
+                return None
+            if value == e["value"]:
+                if mine:
+                    return None
+                return "present", f"{dotted} already = {value!r} from {src} (the team's)"
+            verb = ("l3io's value, written by an earlier wire, overrides" if mine
+                    else "writing l3io's value would override")
+            return "refused", (f"{dotted} is set by the team in {src} to {value!r}; l3io "
+                               f"wants {e['value']!r}, and {verb} that rule for "
+                               f"{e['skill']} (its own file merges after rules.toml). Compose "
+                               f"the two in the rule, or narrow its match, then re-run")
+    return None
+
+
 # --------------------------------------------------------------------------- tree walking
 
 
@@ -263,7 +367,7 @@ def recorded(rec: dict | None, eid: str) -> dict | None:
     return next((x for x in rec["entries"] if x["id"] == eid), None)
 
 
-def apply_entry(doc, e: dict, rec: dict | None) -> tuple[str, str, dict | None]:
+def apply_entry(doc, e: dict, rec: dict | None, rules=()) -> tuple[str, str, dict | None]:
     """Apply one entry to `doc`. Returns (status, detail, ledger record or None)."""
     dotted, leaf, kind = e["path"], e["path"].split(".")[-1], e["kind"]
     mine = recorded(rec, e["id"])
@@ -272,6 +376,10 @@ def apply_entry(doc, e: dict, rec: dict | None) -> tuple[str, str, dict | None]:
     except TypeError as err:
         return "refused", f"{dotted}: {err}", None
     current = parent.get(leaf) if parent is not None else None
+    have = plain(current) if current is not None else None
+    clash = rule_conflict(e, mine, have, rules)
+    if clash:
+        return clash[0], clash[1], None
 
     if kind == "keyed":
         if current is not None and not isinstance(current, (AoT, list)):
@@ -290,7 +398,6 @@ def apply_entry(doc, e: dict, rec: dict | None) -> tuple[str, str, dict | None]:
                 return "already", f"{dotted} holds {e['value']!r}", None
             return "present", f"{dotted} already holds {e['value']!r} (the team's)", None
     else:
-        have = plain(current) if current is not None else None
         if have == e["value"]:
             if mine:
                 return "already", f"{dotted} = {e['value']!r}", None
@@ -333,6 +440,7 @@ def cmd_wire(args) -> tuple[int, list[dict]]:
                            args.include_test_only)
     lpath = ledger_path(resolve_output_folder(root, args.output_folder))
     ledger = load_ledger(lpath)
+    rules = load_team_rules(root)
 
     by_file: dict[str, list[dict]] = {}
     for e in entries:
@@ -363,7 +471,7 @@ def cmd_wire(args) -> tuple[int, list[dict]]:
                                            f"({REQUIRES[e['requires']]} is absent); run "
                                            f"`bmad setup {e['requires']}`, then wire again")})
                 continue
-            status, detail, record = apply_entry(doc, e, rec)
+            status, detail, record = apply_entry(doc, e, rec, rules)
             refused |= status == "refused"
             results.append({"id": e["id"], "file": rel, "status": status, "detail": detail})
             if record:

@@ -293,5 +293,83 @@ class TestWireInEdges(Base):
         self.assertFalse(any("{project-root}" in str(x) for x in self.root.rglob("*")))
 
 
+class TestTeamRules(Base):
+    """v7.2.1's `_bmad/custom/rules.toml` merges BEFORE a skill's own `<skill>.toml`
+    (config_utils.load_customization_for_roots, :1450-1495), so a value wire writes there
+    would silently beat a team rule for the same key. Wire reads the rules first and reports."""
+
+    def rules(self, text):
+        path = self.root / "_bmad" / "custom" / "rules.toml"
+        path.write_bytes(text.encode("utf-8"))
+        self.assertEqual(path.read_bytes(), text.encode("utf-8"))
+        return path
+
+    def test_a_rule_setting_the_hook_refuses_and_writes_nothing_for_it(self):
+        rules = self.rules('[[rules]]\nid = "team-close"\nmatch = ["bmad-build*"]\n'
+                           '[rules.workflow]\non_complete = "Run the team close."\n')
+        before = rules.read_bytes()
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 3, out + err)
+        line = next(x for x in out.splitlines() if x.startswith("refused"))
+        for needle in ("_bmad/custom/bmad-build.toml", "workflow.on_complete", "rules.toml",
+                       "'team-close'", "Run the team close.", "Run the l3io capture."):
+            self.assertIn(needle, line)
+        self.assertFalse((self.root / "_bmad" / "custom" / "bmad-build.toml").exists())
+        self.assertEqual(rules.read_bytes(), before, "wire never edits the team's rules")
+        self.assertIn("l3io-test-lens",
+                      (self.root / "_bmad" / "custom" / "bmad-review.toml").read_text())
+
+    def test_a_rule_matching_another_skill_is_ignored(self):
+        self.rules('[[rules]]\nmatch = "bmad-agent-*"\n[rules.workflow]\non_complete = "x"\n')
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("Run the l3io capture.",
+                      (self.root / "_bmad" / "custom" / "bmad-build.toml").read_text())
+
+    def test_a_rule_with_no_match_applies_to_every_skill(self):
+        self.rules('[[rules]]\n[rules.workflow]\non_complete = "Everyone closes this way."\n')
+        code, out, _ = self.run_cli("wire")
+        self.assertEqual(code, 3, out)
+        self.assertIn("Everyone closes this way.", out)
+
+    def test_a_rule_holding_our_value_is_present_not_duplicated(self):
+        self.rules('[[rules]]\nmatch = "bmad-review"\n[rules.workflow]\n'
+                   'persistent_facts = ["file:{project-root}/docs/l3io-facts.md"]\n'
+                   '[[rules.workflow.lenses]]\ncode = "l3io-test-lens"\ninstruction = "Team copy."\n'
+                   '[[rules]]\nmatch = "bmad-build"\n[rules.workflow]\n'
+                   'on_complete = "Run the l3io capture."\n')
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        statuses = {line.split()[1]: line.split()[0] for line in out.splitlines()}
+        self.assertEqual(statuses, {"_bmad/custom/bmad-review.toml": "present",
+                                    "_bmad/custom/bmad-build.toml": "present"}, out)
+        self.assertIn("yielded", out)
+        self.assertEqual(self.snapshot().keys(), {"rules.toml"}, "nothing to write")
+
+    def test_a_team_value_in_the_skill_file_already_beats_the_rule(self):
+        self.rules('[[rules]]\nmatch = "bmad-build"\n[rules.workflow]\non_complete = "Rule."\n')
+        build = self.team("bmad-build", '[workflow]\non_complete = ""\n')
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('on_complete = "Run the l3io capture."', build.read_text())
+
+    def test_a_rule_added_after_wire_is_reported(self):
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        self.rules('[[rules]]\nmatch = "bmad-build"\n[rules.workflow]\non_complete = "Later."\n')
+        code, out, _ = self.run_cli("wire")
+        self.assertEqual(code, 3, out)
+        line = next(x for x in out.splitlines() if x.startswith("refused"))
+        self.assertIn("earlier wire, overrides", line)
+
+    def test_an_invalid_rules_file_writes_nothing(self):
+        self.rules("[[rules]\n")
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("rules.toml", err)
+        self.assertEqual(self.snapshot().keys(), {"rules.toml"})
+        self.assertFalse(self.ledger.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
