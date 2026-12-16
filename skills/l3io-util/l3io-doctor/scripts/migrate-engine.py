@@ -71,7 +71,7 @@ _split = _load("read_split", "read-split.py")
 sys.path.insert(0, _HERE)
 from pm_status import nodes, sidecar
 from pm_status.sidecar.estimate import CLASSES, fingerprint
-from pm_status.sidecar.lanes import LANE_MAX
+from pm_status.sidecar.lanes import LANE_COUNT_KEY, LANE_MAX, lane_count
 
 LAYOUTS = ("sharded", "l3io-flat", "split", "per-epic")
 PROJECT_FILES = ("pm-calibration.yaml", "adr-register.yaml", "reorg-log.yaml",
@@ -391,6 +391,7 @@ def build_plan(ctx: Ctx) -> dict:
     records = gather(ctx)
     tree = v7_tree(ctx)
     resolved, refusals, notes = resolve(records, tree, ctx)
+    lanes = []
     writes, needs_plan = {}, []
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -477,6 +478,7 @@ def build_plan(ctx: Ctx) -> dict:
                 else:
                     put(e["initiative"] / "tickets" / "l3io.toml", ["epic", e["slug"]],
                         {"lane": lane})
+                    lanes.append(lane)
         elif rec["kind"] == "sprint":
             ekey, _, skey = rec["key"].partition("-")
             e = resolved.get(ekey)
@@ -493,6 +495,9 @@ def build_plan(ctx: Ctx) -> dict:
                     {"title": rec.get("title", ""), "status": rec["status"], **data,
                      "migrated_from": rec["key"]})
     refusals += needs_plan
+    note = _lanes_note(lanes, lane_count(ctx.root))
+    if note:
+        notes.append(note)
     copies = _plan_copies(ctx, refusals)
     for pw, tables in writes.items():
         _conflicts(pw, tables, refusals)
@@ -502,6 +507,20 @@ def build_plan(ctx: Ctx) -> dict:
     return {"layouts": detect(ctx)["layouts"], "counts": counts, "records": records,
             "writes": writes, "copies": copies, "refusals": refusals, "notes": notes,
             "leftover_shims": shims}
+
+
+def _lanes_note(lanes: list, count: int) -> str | None:
+    """The carried lanes are kept as they are; config is the user's. Lanes above
+    `lane_count` read as off (`set-lane` and `plan-graph.py lanes` honour the count), so
+    the report names the key to raise rather than raising it."""
+    if not lanes or max(lanes) <= count:
+        return None
+    top = max(lanes)
+    state = (f"lanes are off ({LANE_COUNT_KEY} is {count})" if count < 2 else
+             f"lane {top} is outside 1..{count} ({LANE_COUNT_KEY} is {count})")
+    return (f"lanes carried up to lane {top}, but {state}: raise {LANE_COUNT_KEY} to at "
+            f"least {top} (`bmad setup l3io-pm` asks for it) to use them -- the migration "
+            "does not change config")
 
 
 def _plan_copies(ctx: Ctx, refusals: list) -> list:

@@ -367,6 +367,45 @@ class TestShardedMigration(Project):
         self.assertIn("lane", out + err)
         self.assertFalse(os.path.exists(os.path.join(self.ini, "tickets", "l3io.toml")))
 
+    def set_lane_count(self, count):
+        write(os.path.join(self.root, "_bmad", "scripts", "resolve_config.py"),
+              FAKE_RESOLVE_CONFIG.replace(
+                  '"{project-root}/_bmad-output"}',
+                  f'"{{project-root}}/_bmad-output", "modules.l3io-pm.lane_count": {count}}}'))
+
+    def config_files(self):
+        return sorted(str(p.relative_to(self.root)) for p in Path(self.root, "_bmad").rglob("*")
+                      if p.is_file())
+
+    def test_a_lane_above_lane_count_is_reported_and_config_left_alone(self):
+        """The fixture's epic carries lane 2 and lane_count is unset, so lanes read as off:
+        the lane is carried as it is, and the report names the key to raise."""
+        self.make("sharded")
+        before = self.config_files()
+        code, out, err = self.run_engine("--apply")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("lanes are off (modules.l3io-pm.lane_count is 1)", out)
+        self.assertIn("raise modules.l3io-pm.lane_count to at least 2", out)
+        self.assertEqual(self.config_files(), before, "the migration changes no config")
+        lanes = self.sidecar(self.ini, "tickets", "l3io.toml")
+        self.assertEqual(lanes["epic"]["epic-authentication"]["lane"], 2)
+
+    def test_a_lane_count_below_the_top_lane_names_the_lane(self):
+        self.make("sharded")
+        self.set_source_lane("3")
+        self.set_lane_count(2)
+        code, out, err = self.run_engine("--plan")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("lane 3 is outside 1..2", out)
+        self.assertIn("raise modules.l3io-pm.lane_count to at least 3", out)
+
+    def test_lanes_within_lane_count_say_nothing(self):
+        self.make("sharded")
+        self.set_lane_count(2)
+        code, out, err = self.run_engine("--plan")
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("lane_count", out + err)
+
     def test_no_v7_file_is_written(self):
         """ADR-0015: tickets.toml, leaves, plans and container files are v7's."""
         self.make("sharded")
