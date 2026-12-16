@@ -17,7 +17,7 @@
 #
 # Every hook value calls a script `bmad setup` installs under
 # `{project-root}/_bmad/<module>/scripts/`, never `{skill-root}`: in a hook, `{skill-root}` is
-# bound to the HOST skill's generation directory (render_skill.py:359-368), not ours.
+# bound to the HOST skill's generation directory (render_skill.py:401-411 at v7.2.1), not ours.
 # `check:bmod` judges every non-test entry's `path` and `kind` against the host skill's
 # pinned customize.toml, because a key the host does not declare halts its every render.
 #
@@ -42,8 +42,8 @@ instruction = ""
 # Measurement on every build (R13). The prepend opens a bracket in a gitignored spool, so the
 # clean-tree check bmad-build-auto makes at its step 1 still passes; On Complete closes it,
 # records the ticket's actuals, events and calibration sample, and commits what it wrote.
-# bmad-build runs On Complete on success only (step-05-present.md:41, step-oneshot.md:132);
-# bmad-build-auto runs it at every HALT, `blocked` included (workflow.md:46-52).
+# bmad-build runs On Complete on success only (step-05-present.md:41, step-oneshot.md:130);
+# bmad-build-auto runs it at every HALT, `blocked` included (workflow.md:29-33).
 # --------------------------------------------------------------------------------------------
 
 [[entry]]
@@ -120,12 +120,12 @@ The command records the ticket's actuals and commits only l3io's own files, so t
 
 # --------------------------------------------------------------------------------------------
 # Estimation on Sofia (bmad-agent-po). Her slice, refine and replan procedures end in a
-# single-slot hook (references/slice.md:112, ticket.md:49, replan.md:15); each runs
+# single-slot hook (references/slice.md:129, ticket.md:75, replan.md:16); each runs
 # estimate-entries, which writes only l3io.toml beside tickets.toml and commits it, so the
 # next bmad-build-auto still starts on a clean tree. The replan hook repoints our sidecars
 # after any `tickets.py move` first: move renumbers the entry and knows nothing of ours.
 # The menu item is a `prompt`, never a `skill`: for a missing skill Sofia offers an install
-# from her own bmod.toml source, which is BMAD-METHOD (workflow.md:41).
+# from her own bmod.toml source, which is BMAD-METHOD (workflow.md:44).
 # --------------------------------------------------------------------------------------------
 
 [[entry]]
@@ -205,7 +205,7 @@ prompt = "Run the l3io-plan skill in estimate mode on the folder the user names,
 # --------------------------------------------------------------------------------------------
 # Readiness on Sofia's validate. Both checks are entries in her `workflow.checks.*` lists,
 # which append and render inside the very sections her check subagents run
-# (validate-checks.md:30-47), so their findings are sorted with hers as fix, suggest or ask
+# (validate-checks.md:18-20, :39-41 at v7.2.1), so their findings are sorted with hers as fix, suggest or ask
 # (validate.md:15). `validate_after` is not used: it is one slot a team's own hook would make
 # wire refuse. Both commands only read. The fact file makes REFINE write the dimensions the
 # ticket check enforces; it is declared by l3io-execute, so `bmad setup` installs it.
@@ -255,8 +255,8 @@ value = "file:{project-root}/_bmad/l3io-pm/scripts/facts/ac-dimensions.md"
 
 # --------------------------------------------------------------------------------------------
 # Waves and lanes on Sofia's board. Her board procedure ends in a single-slot hook
-# (references/board.md:76) that runs after every board operation, `tickets.py move` included
-# (:61). A move renumbers the entry and moves only its leaf and plan, so the hook repoints our
+# (references/board.md:78) that runs after every board operation, `tickets.py move` included
+# (:63). A move renumbers the entry and moves only its leaf and plan, so the hook repoints our
 # sidecars first; then it renders the initiative's waves, and its lanes when an epic carries
 # one. plan-graph.py reads the `tickets.py status` JSON Sofia already produces for the board,
 # is declared by l3io-plan, and writes nothing. The two menu items are prompts, as above.
@@ -355,9 +355,9 @@ The command rolls the tickets' actuals up into the epic's, records this retrospe
 # viewpoints from l3io-sec, each run inside BMad's own review. Each lens is added four times:
 # to bmad-review's `workflow.lenses` (keyed by `code`; customize.toml:107-141 ships BMad's own,
 # and `after` chains one lens behind another, :92-93), and to the `workflow.thorough_lenses` of
-# bmad-code-review (customize.toml:88), bmad-build (:121) and bmad-build-auto (:92), keyed by
+# bmad-code-review (customize.toml:88), bmad-build (:129) and bmad-build-auto (:100), keyed by
 # `id`, which every `thorough` build runs. The quick review is left as BMad's. A thorough layer
-# keeps only id, name, when and instruction (render_skill.py:157-178), so AI poisoning cannot
+# keeps only id, name, when and instruction (render_skill.py:181-202), so AI poisoning cannot
 # chain `after` there and runs on its own. Every instruction loads the lens file its module
 # declares, which `bmad setup` installs under `_bmad/<module>/scripts/lenses/`; while that
 # module is not set up its entries are skipped.

@@ -371,5 +371,62 @@ class TestTeamRules(Base):
         self.assertFalse(self.ledger.exists())
 
 
+class TestStaleHosts(Base):
+    """BMad v7.2.1 retires `bmad-architecture` (method's retired.toml), so the entries a
+    pre-v7.2.1 wire wrote into `_bmad/custom/bmad-architecture.toml` are read by no skill.
+    `stale` names such a file; when the ledger records it, unwire then wire clears it."""
+
+    OLD_HOST = ENTRIES.replace('skill = "bmad-review"\nkind = "keyed"',
+                               'skill = "bmad-architecture"\nkind = "keyed"', 1)
+
+    def stale(self, *extra):
+        argv = [sys.executable, str(_SCRIPT), "stale", "--project-root", str(self.root),
+                "--output-folder", str(self.out), "--format", "json", *extra]
+        p = subprocess.run(argv, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return {r["file"]: r for r in json.loads(p.stdout)["results"]}
+
+    def test_a_retired_host_wired_earlier_is_recorded_and_unwire_wire_clears_it(self):
+        self.assertIn("bmad-architecture", self.OLD_HOST)
+        self.entries.write_text(self.OLD_HOST, encoding="utf-8")
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        arch = self.root / "_bmad" / "custom" / "bmad-architecture.toml"
+        self.assertIn("l3io-test-lens", arch.read_text())
+        self.entries.write_text(ENTRIES, encoding="utf-8")         # the release moved it
+        found = self.stale("--entries", str(self.entries))
+        self.assertEqual(list(found), ["_bmad/custom/bmad-architecture.toml"])
+        rec = found["_bmad/custom/bmad-architecture.toml"]
+        self.assertEqual(rec["status"], "recorded")
+        self.assertIn("lens", rec["detail"])
+        self.assertIn("unwire, then wire", rec["detail"])
+        for cmd in ("unwire", "wire"):
+            code, out, err = self.run_cli(cmd)
+            self.assertEqual(code, 0, out + err)
+        self.assertFalse(arch.exists(), "unwire deletes the file wire created")
+        self.assertEqual(self.stale("--entries", str(self.entries)), {})
+        self.assertIn("l3io-test-lens",
+                      (self.root / "_bmad" / "custom" / "bmad-review.toml").read_text())
+
+    def test_unrecorded_file_holding_our_entries_is_reported(self):
+        self.team("bmad-architecture", '[[workflow.finalize_reviewers]]\n'
+                  'code = "l3io-arch-design-review"\n')
+        found = self.stale("--entries", str(self.entries))
+        self.assertEqual(found["_bmad/custom/bmad-architecture.toml"]["status"], "unrecorded")
+
+    def test_config_rules_user_and_team_only_files_are_not_stale(self):
+        self.team("config", '[modules.l3io-pm]\nlane_count = 2\n')
+        self.team("rules", '[[rules]]\nid = "l3io-x"\n[rules.workflow]\nx = "_bmad/l3io-pm/"\n')
+        self.team("bmad-agent-dev", '[agent]\nicon = "x"\n')
+        self.team("bmad-build.user", 'code = "l3io-mine"\n')
+        self.assertEqual(self.stale("--entries", str(self.entries)), {})
+
+    def test_the_shipped_entries_no_longer_target_bmad_architecture(self):
+        self.team("bmad-architecture", '[workflow]\nexternal_sources = '
+                  '["_bmad/l3io-arch/scripts/standards/standards-core.md"]\n')
+        self.assertEqual(self.stale()["_bmad/custom/bmad-architecture.toml"]["status"],
+                         "unrecorded")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -685,7 +685,7 @@ test("check 16: the real tree passes", async (t) => {
 test("check 16: a removed skill named beside its replacement is allowed", async (t) => {
   const root = fixture(t);
   write(root, "skills/l3io-pm/l3io-execute/steps/x-mapped.md",
-        "Migrated: `bmad-architect` is now `bmad-architecture`.\n");
+        "Migrated: `bmad-architect` is now `bmad-agent-architect`.\n");
   const r = await run(root, ["-v"]);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout,
@@ -767,6 +767,17 @@ test("check 16: a fallback naming an undeclared skill is caught", async (t) => {
   const r = await run(root);
   assert.equal(r.status, 1, r.stdout);
   assert.match(r.stderr, /'bmad-ux' falls back to 'bmad-nonexistent', not declared/);
+});
+
+test("check 16: a replacement that is itself removed is caught", async (t) => {
+  const root = fixture(t);
+  editInventory(root, (inv) => {
+    inv.skills.find((e) => e.name === "bmad-architect").replaced_by = "bmad-architecture";
+  });
+  const r = await run(root);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr,
+    /'bmad-architect' is replaced by 'bmad-architecture', which is itself removed — name 'bmad-agent-architect'/);
 });
 
 // Case 15 — the probe arm. Without this the check rejects the resolution blocks that

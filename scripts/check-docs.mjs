@@ -39,7 +39,8 @@
 //  15. doctor-mode-count  the doctor's stated mode count equals the modes it actually has
 //  16. bmad-dependency-inventory  every bmad-* name a runtime directive under skills/ uses is
 //                    declared in skills/l3io-doctor/assets/bmad-dependencies.json, and no
-//                    directive dispatches a removed one without same-line historical evidence
+//                    directive dispatches a removed one without same-line historical evidence;
+//                    no entry's replaced_by names an entry that is itself removed
 //  17. pep723-invocation  no live doc, no runtime directive under skills/, and no CI step
 //                    under .github/workflows/, invokes a PEP-723 script ({pm_status},
 //                    {spec_align}, or a *.py path) with python3, which bypasses the header's
@@ -2560,6 +2561,14 @@ function checkBmadDependencyInventory() {
   for (const e of byName.values()) {
     if (e.fallback && !byName.has(e.fallback)) {
       failures.push(`${DEP_INVENTORY}: '${e.name}' falls back to '${e.fallback}', not declared`);
+    }
+    // `check-deps` prints "<replaced_by> replaces it". A replacement BMad has itself removed
+    // sends the user to a skill no release ships (bmad-architect -> bmad-architecture, which
+    // v7.2.1 retired), so a chain names the skill that replaces it now.
+    const next = e.replaced_by && byName.get(e.replaced_by);
+    if (next && next.status === "removed") {
+      failures.push(`${DEP_INVENTORY}: '${e.name}' is replaced by '${e.replaced_by}', which ` +
+        `is itself removed — name '${next.replaced_by}' (or whatever replaces that) instead`);
     }
   }
 

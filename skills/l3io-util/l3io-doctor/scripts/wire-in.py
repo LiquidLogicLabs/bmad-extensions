@@ -60,6 +60,15 @@ since, unwire removes only the entries it recorded, each only while it still equ
 we wrote, and says so. A later wire over a team-edited file voids the saved bytes, because
 restoring them would discard the team's edit.
 
+Stale hosts
+-----------
+`stale` reads and writes nothing but reports each `_bmad/custom/<skill>.toml` holding l3io
+entries for a skill no entry targets any more -- `bmad-architecture`'s, left by a wire run
+before v7.2.1 retired that skill. No skill reads such a file, so what it holds never runs.
+`recorded`: the ledger names the file, so `unwire` then `wire` removes it (byte-exact, as
+above) and re-homes the entries. `unrecorded`: no ledger names it; the l3io entries in it are
+the team's to delete by hand.
+
 Exit codes: 0 done (or nothing to do), 3 one or more refusals -- nothing written for those
 entries, everything else applied -- 2 usage, an invalid entries file, or a TOML parse error.
 """
@@ -587,6 +596,38 @@ def cmd_unwire(args) -> tuple[int, list[dict]]:
     return code, results
 
 
+# --------------------------------------------------------------------------- stale
+
+# Files under `_bmad/custom/` that are no skill's customization layer.
+NOT_A_HOST = re.compile(r"^(config|rules)(\.user)?\.toml$|\.user\.toml$|-config\.toml$")
+# What an l3io entry leaves in a file no ledger records: our identity or a module path.
+L3IO_MARK = re.compile(r"""(?:\b(?:id|code)\s*=\s*["']l3io-)|_bmad/l3io-""")
+
+
+def cmd_stale(args) -> tuple[int, list[dict]]:
+    root = Path(args.project_root).resolve()
+    entries = load_entries(Path(args.entries) if args.entries else DEFAULT_ENTRIES, True)
+    hosts = {custom_rel(e["skill"]) for e in entries}
+    ledger = load_ledger(ledger_path(resolve_output_folder(root, args.output_folder)))
+    custom = root / "_bmad" / "custom"
+    results = []
+    for path in sorted(custom.glob("*.toml")) if custom.is_dir() else ():
+        rel = path.relative_to(root).as_posix()
+        if rel in hosts or NOT_A_HOST.search(path.name):
+            continue
+        rec = ledger["files"].get(rel)
+        if rec is not None:
+            ids = ", ".join(r["id"] for r in rec.get("entries", [])) or "none recorded"
+            results.append({"file": rel, "status": "recorded",
+                            "detail": f"no entry targets {path.stem} now; wired: {ids}. "
+                                      "Run unwire, then wire"})
+        elif L3IO_MARK.search(path.read_text(encoding="utf-8-sig", errors="replace")):
+            results.append({"file": rel, "status": "unrecorded",
+                            "detail": f"no entry targets {path.stem} now and no ledger "
+                                      "records the file; delete its l3io entries by hand"})
+    return EXIT_OK, results
+
+
 # --------------------------------------------------------------------------- CLI
 
 
@@ -594,14 +635,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Attach l3io entries to, or remove them from, "
                                 "a team's _bmad/custom/<skill>.toml files (ADR-0020).")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("wire", "unwire"):
+    for name in ("wire", "unwire", "stale"):
         s = sub.add_parser(name)
         s.add_argument("--project-root", required=True)
         s.add_argument("--output-folder",
                        help="override core.output_folder (where the ledger lives)")
         s.add_argument("--format", choices=("text", "json"), default="text")
-        if name == "wire":
+        if name in ("wire", "stale"):
             s.add_argument("--entries", help="entries file (default: assets/wire-in.toml)")
+        if name == "wire":
             s.add_argument("--include-test-only", action="store_true",
                            help="also apply entries marked test_only")
     return p
@@ -610,7 +652,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        code, results = (cmd_wire if args.cmd == "wire" else cmd_unwire)(args)
+        code, results = {"wire": cmd_wire, "unwire": cmd_unwire,
+                         "stale": cmd_stale}[args.cmd](args)
     except UsageError as err:
         sys.stderr.write(f"error: {err}\n")
         return EXIT_USAGE

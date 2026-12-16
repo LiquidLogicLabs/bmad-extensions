@@ -109,7 +109,7 @@ in the [l3io-pm reference](l3io-pm-reference.md), which documents the whole CLI.
 
 ## Project Health Check
 
-The default mode runs sixteen numbered read-only checks (Checks 2, 6, 7 and 13 are retired, their numbers not reused), prints a findings table (✓ pass / ⚠ flagged), and — unless invoked as `check`/`status` — proposes the flagged actions in a fixed priority sequence behind a single confirmation. The checks, with the action each proposes:
+The default mode runs sixteen numbered read-only checks (Checks 2, 6, 7, 11 and 13 are retired, their numbers not reused), prints a findings table (✓ pass / ⚠ flagged), and — unless invoked as `check`/`status` — proposes the flagged actions in a fixed priority sequence behind a single confirmation. The checks, with the action each proposes:
 
 1. Status file naming (`rename-active`)
 2. Retired in 4.0.0 (3.x state layout; `bmad migrate` replaced `migrate-state`, and Check 20 reports it)
@@ -121,7 +121,7 @@ The default mode runs sixteen numbered read-only checks (Checks 2, 6, 7 and 13 a
 8. Backlog integrity and audit (`triage`)
 9. Lock files tracked in git (`untrack-locks`)
 10. ADR home and register (`migrate-adrs`)
-11. Spec pointers (report only)
+11. Retired in 4.0.0 (`Spec:` pointers; a v7.2.1 story's readiness is read from its own template sections by Sofia's Ticket check)
 12. ADR links (report only)
 13. Retired in 4.0.0 (unconfirmed spec changes; the issues ledger it read is gone)
 14. Spec index freshness (report only)
@@ -131,6 +131,7 @@ The default mode runs sixteen numbered read-only checks (Checks 2, 6, 7 and 13 a
 18. `pm_status` version skew (report only)
 19. Initiative progress (v7) — runs `report` over every initiative and reports stalled builds and `tickets.py`'s problems (report only)
 20. l3io 3.x data awaiting migration (report only) — `migrate-engine.py --detect`; says to run `bmad migrate`, and whether method's migration must run first
+21. Wiring left on a retired host (report only) — `wire-in.py stale`; names a `_bmad/custom/<skill>.toml` holding l3io entries for a skill no entry targets now (`bmad-architecture`, retired at v7.2.1), and says to run `unwire`, then `wire`
 
 The action sequence:
 

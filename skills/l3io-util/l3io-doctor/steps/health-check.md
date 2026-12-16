@@ -13,9 +13,9 @@ project still carrying l3io 3.x data is told so by Check 20; the migration itsel
 
 Load config same as described above under On Activation.
 
-### Step HC2 — Scan (16 checks, read-only; Checks 2, 6, 7 and 13 are retired)
+### Step HC2 — Scan (16 checks, read-only; Checks 2, 6, 7, 11 and 13 are retired)
 
-Run all checks. They change no project files. Checks 10–14 run `{spec_align}` in its
+Run all checks. They change no project files. Checks 10, 12 and 14 run `{spec_align}` in its
 read-only modes, which write nothing.
 
 **Check 1 — Status file naming**
@@ -294,6 +294,26 @@ uv run {project-root}/_bmad/l3io-util/scripts/migrate-engine.py --project-root {
   method's migration has not run: `run bmad migrate and choose method's migration-1 first;
   l3io-pm's applies once the v7 initiative exists.` Report only
 
+**Check 21 — Wiring left on a retired host**
+BMad v7.2.1 retired `bmad-architecture`: Winston (`bmad-agent-architect`) owns architecture
+documents and `bmad-facilitate` drafts and reviews them. A `wire` run before then wrote l3io's
+design review, standards and documentation standard into the retired skill's team file,
+`_bmad/custom/bmad-architecture.toml` (legacy), which no skill reads any more. Read-only:
+
+```bash
+uv run {skill-root}/scripts/wire-in.py stale --project-root {project-root} --format json
+```
+
+- `results` empty → ✓
+- a `recorded` result → flag · Priority: **Medium** · say: `{file} holds l3io entries no
+  installed skill reads ({detail}). Run /l3io-doctor unwire, then /l3io-doctor wire: unwire
+  restores or deletes every file its ledger records, and wire re-applies each entry to its
+  current host (bmad-facilitate and Winston for the architecture ones).` Report only — both
+  modes keep their own reports, and wire may refuse on a team value
+- an `unrecorded` result → flag · Priority: Low · say: `{file} holds l3io entries no wire
+  ledger records, so unwire cannot remove them. Delete those entries by hand; wire attaches
+  them to their current host.` Report only
+
 ### Step HC3 — Report findings
 
 
@@ -311,7 +331,6 @@ Migration backup files          ⚠ 1 .legacy file found         clean-legacy
 Backlog integrity & audit       ⚠ 1 integrity, 4 candidate(s)  triage
 Tracked lock files              ⚠ 3 *.lock tracked in git      untrack-locks
 ADR home & register             ⚠ 2 ADR(s) in epic-*/arch/     migrate-adrs
-Spec pointers                   ⚠ 1 broken pointer             — (report only)
 ADR links                       ⚠ 1 unlinked departure         — (report only)
 Spec index freshness            ✓ Fresh                        —
 BMad dependencies               ✓ all resolve                  —
@@ -320,6 +339,7 @@ Agent instruction block         ⚠ absent in CLAUDE.md          — (on request
 pm_status version skew          ✓ both copies 4.0.0            —
 Initiative progress (v7)        ⚠ 1 stalled build              — (report only)
 3.x data awaiting migration     ⚠ 3.x tree present             — (bmad migrate)
+Wiring on a retired host        ⚠ 1 file no skill reads        — (unwire, then wire)
 ================================================================
 ```
 
