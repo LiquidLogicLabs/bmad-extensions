@@ -4,7 +4,7 @@ A real BMad v7 project, built from a pinned upstream commit. It is used to check
 layer design's claims against an install rather than against source reading.
 
 ```bash
-tests/fixtures/v7/make-fixture.sh e435a22574fe55722841086e5566420178b98df3 /tmp/v7fixture
+tests/fixtures/v7/make-fixture.sh 5b9138e610fb5f9d16e302b4be3f5f031f440864 /tmp/v7fixture
 ```
 
 The fixture is built on demand, not committed: it is an install, and v7 rewrites `_bmad/` on

@@ -42,7 +42,6 @@ HOSTS = {
     "bmad-code-review": "skills/method/bmad-code-review/customize.toml",
     "bmad-build": "skills/method/bmad-build/customize.toml",
     "bmad-build-auto": "skills/method/bmad-build-auto/customize.toml",
-    "bmad-architecture": "skills/method/bmad-architecture/customize.toml",
     "bmad-retrospective": "skills/method/bmad-retrospective/customize.toml",
 }
 V7_SCRIPTS = ("skills/core-tools/bmad/scripts/config_utils.py",
@@ -63,7 +62,7 @@ def fetch(rel: str) -> Path:
 
 
 def setup_install(project: Path) -> None:
-    """Copy every declared script to where v7's setup installs it (setup.py:2385-2390)."""
+    """Copy every declared script to where v7's setup installs it (setup.py:2289-2297)."""
     for bmod in sorted(_SKILLS.glob("*/*/bmod.toml")):
         module = bmod.parent.parent.name
         for rel in tomllib.loads(bmod.read_text()).get("skill", {}).get("scripts", []):
@@ -145,16 +144,6 @@ class R6(unittest.TestCase):
             self.assertEqual(lenses[code]["applies_to"], "code", code)
         for code in THREAT:
             self.assertTrue(lenses[code].get("when"), f"{code} carries a `when`")
-
-    def test_r6_architecture_finalize_reviewers_include_ours(self):
-        wf = self.merged("bmad-architecture")
-        ours = [r for r in wf["finalize_reviewers"] if "_bmad/l3io-arch/scripts/" in r]
-        self.assertEqual(len(ours), 1, wf["finalize_reviewers"])
-        self.assertTrue(ours[0].startswith("file:"), ours[0])
-        self.assertEqual(len(wf["finalize_reviewers"]), 3, "BMad's two reviewers survive")
-        self.assertTrue(any("_bmad/l3io-arch/scripts/" in s for s in wf["external_sources"]))
-        self.assertTrue(any("_bmad/l3io-arch/scripts/" in s for s in wf["doc_standards"]))
-        self.assertIn("skill:bmad-review lenses=structure,prose", wf["doc_standards"])
 
     def test_retrospective_carries_the_spec_sync_fact(self):
         wf = self.merged("bmad-retrospective")

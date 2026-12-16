@@ -662,23 +662,22 @@ class TestShims(Base):
         self.assertNotIn("self-skips", out)
         self.assertIn("gone     a-shim", out)
 
-    def test_reencoded_shim_entries_still_appear_in_shims_in_use(self):
-        # The exact regression the ruling names: bmad-create-story, bmad-dev-story and
-        # bmad-review-adversarial-general were re-encoded from removed to deprecated. If
-        # verify() fell through to the required/optional branch for `deprecated`, this list
-        # would silently become empty while check-deps still exited 0.
-        deprecated_names = [e["name"] for e in self.real_inventory()
-                            if e.get("status") == "deprecated"]
-        self.assertEqual(set(deprecated_names),
-                         {"bmad-create-story", "bmad-dev-story",
-                          "bmad-review-adversarial-general"})
-        # Also install every required skill (by its preferred name) so this case isolates the
-        # shim bucket rather than tripping missing_required for unrelated reasons.
-        root = self._tree(deprecated_names + self.required_preferred())
+    def test_retired_shim_entries_still_appear_in_shims_in_use(self):
+        # bmad-create-story, bmad-dev-story and bmad-review-adversarial-general were 6.12
+        # shims (`deprecated`) and are retired at 7.0.0 (`removed`). A project still carrying
+        # one must see it reported as a leftover, never as an ordinary `resolved` skill.
+        retired = {"bmad-create-story", "bmad-dev-story", "bmad-review-adversarial-general"}
+        by = {e["name"]: e for e in self.real_inventory()}
+        for name in retired:
+            self.assertEqual((by[name]["status"], by[name]["removed_in"]), ("removed", "7.0.0"), name)
+        self.assertEqual([e["name"] for e in self.real_inventory()
+                          if e.get("status") == "deprecated"], [],
+                         "v7.2.1 ships no deprecated shim")
+        root = self._tree(sorted(retired) + self.required_preferred())
         code, out = self.run_cli(["verify", "--project-root", root, "--format", "json"])
         self.assertEqual(code, 0, self.err)
         data = json.loads(out)
-        self.assertEqual({s["name"] for s in data["shims_in_use"]}, set(deprecated_names))
+        self.assertEqual({s["name"] for s in data["shims_in_use"]}, retired)
         self.assertEqual(data["deprecated_absent"], [])
 
 

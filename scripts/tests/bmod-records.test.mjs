@@ -65,12 +65,13 @@ test("every [bmod] version, and every requirement on this repo, equals package.j
   assert.equal(records, 4, `expected one record per module, found ${records}`);
 });
 
-test("every record requires bmad 6.13.0 from core-tools", () => {
+// 7.0.0 is method's own floor at v7.2.1 (bmod-method/bmod.toml), and the first tagged v7.
+test("every record requires bmad 7.0.0 from core-tools", () => {
   for (const rel of bmodFiles(REPO)) {
     const data = readToml(rel);
     if (!data.bmod) continue;
     assert.deepEqual({ ...data.bmod.required_skills.find((r) => r.skill === "bmad") },
-      { skill: "bmad", version: "6.13.0", source: "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
+      { skill: "bmad", version: "7.0.0", source: "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
       `${rel}: required_skills must carry bmad`);
   }
 });

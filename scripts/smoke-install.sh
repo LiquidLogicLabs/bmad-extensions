@@ -167,8 +167,11 @@ printf '# pm-status-version: 3.5.0\n' > "$proj/_bmad/scripts/pm-status.py"
 setup "$proj" > "$work/setup-rerun.json"
 check "re-running setup removes a 3.x copy left in _bmad/scripts/ (package and single file)" \
   "[ ! -e '$proj/_bmad/scripts/pm-status' ] && [ ! -e '$proj/_bmad/scripts/pm-status.py' ]"
-check "re-running setup keeps BMad's own _bmad/scripts/ (setup.py)" \
-  "[ -f '$proj/_bmad/scripts/setup.py' ]"
+# v7.2.1 installs an allowlist into _bmad/scripts/ (setup.py SHARED_SCRIPTS, :188-202):
+# bmod_utils.py, which l3io's v7 detection probes, among them, and no longer setup.py itself.
+check "re-running setup keeps BMad's own _bmad/scripts/ (bmod_utils.py, render_skill.py, resolve_config.py; no setup.py)" \
+  "[ -f '$proj/_bmad/scripts/bmod_utils.py' ] && [ -f '$proj/_bmad/scripts/render_skill.py' ] \
+     && [ -f '$proj/_bmad/scripts/resolve_config.py' ] && [ ! -e '$proj/_bmad/scripts/setup.py' ]"
 
 # Review Focus 4, the half that holds: a 3.x answer in _bmad/custom/config.toml still resolves.
 # (Setup asks again regardless -- plan Task 2.3's note; the migration copies the answer across.)
@@ -425,11 +428,12 @@ check "unwire after the refusal leaves the planted team file as the team wrote i
   "cmp -s '$work/retro-planted.toml' '$retro_team'"
 rm -rf "$custom" && cp -a "$work/custom-before-retro-plant" "$custom"
 info "refusal: $(grep refused "$work/wire-retro-planted.txt" | head -n 1 | cut -c1-160)..."
-# R6: wire also adds the eleven review lenses (l3io-arch's five, l3io-sec's six) and three
-# bmad-architecture entries, each loading a file its module declares. v7's renderer must still
-# render every thorough-review host with all eleven in place, v7's resolver must list them in
-# bmad-review's merged lenses (AI poisoning after the external attacker) and ours in
-# bmad-architecture's merged finalize_reviewers, and unwire must restore every team file (R15).
+# R6: wire also adds the eleven review lenses (l3io-arch's five, l3io-sec's six), each loading
+# a file its module declares. v7's renderer must still render every thorough-review host with
+# all eleven in place, v7's resolver must list them in bmad-review's merged lenses (AI poisoning
+# after the external attacker), and unwire must restore every team file (R15). v7.2.1 retires
+# bmad-architecture, so the design review's former host is not installed and wire writes no file
+# for it; its new hosts are task C of the v7.2.1 alignment plan.
 lens_codes="l3io-design-integrity l3io-testability l3io-dependency-policy l3io-observability \
 l3io-stack-rules l3io-threat-external l3io-threat-insider l3io-threat-chaos l3io-threat-abuse \
 l3io-threat-design l3io-ai-poisoning"
@@ -443,7 +447,7 @@ check "every lens file the wired entries load is installed by setup" \
      && test -f '$proj/_bmad/l3io-arch/scripts/reviewers/epic-design-review.md' \
      && test -f '$proj/_bmad/l3io-arch/scripts/standards/standards-core.md' \
      && test -f '$proj/_bmad/l3io-pm/scripts/facts/spec-sync.md'"
-check "wire applies the lens and architecture entries (exit 0)" \
+check "wire applies the lens entries (exit 0)" \
   "(cd '$proj' && uv run --quiet '$wire_py' wire --project-root . > '$work/wire-lenses.txt') \
      && ! grep -q skipped '$work/wire-lenses.txt'"
 resolve bmad-review > "$work/resolved-review.json" || true
@@ -462,11 +466,8 @@ for host in bmad-code-review bmad-build bmad-build-auto; do
     "render_thorough $host > '$work/render-$host.md' \
        && (for c in $lens_codes; do grep -rqF \"(\\\`\$c\\\`)\" '$proj/_bmad/render/$host' || exit 1; done)"
 done
-resolve bmad-architecture > "$work/resolved-arch.json" || true
-check "bmad-architecture's merged finalize_reviewers include l3io's design review, BMad's two kept (R6)" \
-  "jq -e '.workflow.finalize_reviewers | (length == 3) and any(.[]; . == \"file:{project-root}/_bmad/l3io-arch/scripts/reviewers/epic-design-review.md\")' '$work/resolved-arch.json' >/dev/null"
-check "... and its external_sources and doc_standards carry the standards" \
-  "jq -e '(.workflow.external_sources | any(.[]; contains(\"_bmad/l3io-arch/scripts/standards/\"))) and (.workflow.doc_standards | any(.[]; contains(\"_bmad/l3io-arch/scripts/standards/\")))' '$work/resolved-arch.json' >/dev/null"
+check "bmad-architecture is not installed at this pin, and wire wrote no team file for it" \
+  "[ ! -e '$proj/.claude/skills/bmad-architecture' ] && [ ! -e '$custom/bmad-architecture.toml' ]"
 check "bmad-retrospective renders with the spec-sync fact beside epic-close" \
   "grep -q 'facts/spec-sync.md' '$retro_team' && render bmad-retrospective > '$work/render-retro-lenses.md'"
 (cd "$proj" && uv run --quiet "$wire_py" unwire --project-root . >/dev/null) || true

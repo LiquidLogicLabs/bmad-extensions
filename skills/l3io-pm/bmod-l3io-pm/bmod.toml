@@ -4,7 +4,7 @@ version = "3.7.1"
 update_source = "github:LiquidLogicLabs/bmad-extensions/skills/l3io-pm"
 skills = ["l3io-execute", "l3io-plan"]
 required_skills = [
-  { skill = "bmad", version = "6.13.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
+  { skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
   { skill = "l3io-doctor", version = "3.7.1", source = "github:LiquidLogicLabs/bmad-extensions/skills/l3io-util" },
 ]
 recommended_skills = [

@@ -111,10 +111,13 @@ test("every recorded hash is a SHA-256 for a full commit SHA, and the validator'
       assert.match(digest, /^[0-9a-f]{64}$/, rel);
     }
   }
-  // validate_manifests.py loads setup.py and knowledge.py from its own directory, and knowledge.py
-  // imports list_templates.py; a check that fetched the validator alone would fail to import.
+  // validate_manifests.py loads setup.py and knowledge.py from its own directory and imports
+  // frontmatter.py; setup.py and knowledge.py import bmod_utils.py, knowledge.py imports
+  // list_templates.py, and that imports config_utils.py. A check that fetched the validator
+  // alone would fail to import.
   const dir = "skills/core-tools/bmad/scripts";
-  for (const f of ["validate_manifests.py", "setup.py", "knowledge.py", "list_templates.py"]) {
+  for (const f of ["validate_manifests.py", "setup.py", "knowledge.py", "list_templates.py",
+    "bmod_utils.py", "config_utils.py", "frontmatter.py"]) {
     assert.ok(KNOWN_TOOLS[PIN]?.[`${dir}/${f}`], `${f} at ${PIN}`);
   }
 });

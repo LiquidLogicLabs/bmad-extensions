@@ -13,14 +13,14 @@
 // failing run KEEPS it and prints its path, so the tree the findings describe can be inspected.
 //
 // THE VALIDATOR is never bundled (root CLAUDE.md: never bundle a BMad core script). It is
-// fetched at the pin through scripts/fetch-bmad-tool.mjs, verified by SHA-256, with the three
-// files it imports from its own directory, and run through `uv` like every Python entry point
+// fetched at the pin through scripts/fetch-bmad-tool.mjs, verified by SHA-256, with the six
+// files it loads from its own directory, and run through `uv` like every Python entry point
 // here. CI therefore needs network for this step. A `uv` that cannot spawn fails the gate.
 //
 // THE WIRE-IN ARM. `/l3io-doctor wire` writes l3io's hooks into a team's
 // `_bmad/custom/<skill>.toml` (ADR-0020). v7 halts the render of the WHOLE host skill when a
-// team file sets a key the skill does not declare (render_skill.py:122-128), or sets it with
-// a type other than the shipped default's (:301-317), so one bad entry would break every
+// team file sets a key the skill does not declare (render_skill.py:140-151), or sets it with
+// a type other than the shipped default's (:343-360), so one bad entry would break every
 // invocation of the user's planner or builder. Every non-test entry in the doctor's
 // `assets/wire-in.toml` is therefore judged against the host's customize.toml at the pin
 // (fetched and SHA-256-verified like the validator): its `path` must be declared, and its
@@ -46,7 +46,12 @@ const SHARED = "_shared";
 const SKIP = new Set(["__pycache__"]);
 const VALIDATOR_DIR = "skills/core-tools/bmad/scripts";
 // validate_manifests.py first: it is the one that runs; the rest are what it loads beside it.
-const VALIDATOR_FILES = ["validate_manifests.py", "setup.py", "knowledge.py", "list_templates.py"];
+// At v7.2.1 it loads setup.py and knowledge.py by path and imports frontmatter.py; those import
+// bmod_utils.py, list_templates.py and (lazily) config_utils.py.
+const VALIDATOR_FILES = [
+  "validate_manifests.py", "setup.py", "knowledge.py", "list_templates.py",
+  "bmod_utils.py", "config_utils.py", "frontmatter.py",
+];
 
 export const WIRE_IN_REL = "skills/l3io-util/l3io-doctor/assets/wire-in.toml";
 
@@ -58,7 +63,10 @@ export const CUSTOMIZE_PATHS = {
   "bmad-retrospective": "skills/method/bmad-retrospective/customize.toml",
   "bmad-review": "skills/core-tools/bmad-review/customize.toml",
   "bmad-code-review": "skills/method/bmad-code-review/customize.toml",
-  "bmad-architecture": "skills/method/bmad-architecture/customize.toml",
+  // bmad-architecture retired at v7.2.1 (method retired.toml); its review and standards
+  // surfaces moved to facilitate, and Winston (the architect agent) takes persistent_facts.
+  "bmad-facilitate": "skills/core-tools/bmad-facilitate/customize.toml",
+  "bmad-agent-architect": "skills/method/bmad-agent-architect/customize.toml",
 };
 
 function lookup(table, dotted) {
@@ -99,13 +107,13 @@ export function checkWireIn(wireIn, customize) {
     const { found, value } = lookup(defaults, e.path);
     if (!found) {
       findings.push(`${e.id}: ${e.skill} does not declare ${e.path}; a team file setting it halts ` +
-        `every render of ${e.skill} (render_skill.py:122-128)`);
+        `every render of ${e.skill} (render_skill.py:140-151)`);
       continue;
     }
     const want = kindOf(value);
     if (want !== e.kind) {
       findings.push(`${e.id}: ${e.skill}'s ${e.path} takes a ${want ?? "non-string value"}, ` +
-        `not a ${e.kind} entry; the render would halt on its type (render_skill.py:301-317)`);
+        `not a ${e.kind} entry; the render would halt on its type (render_skill.py:343-360)`);
     }
   }
   return findings;

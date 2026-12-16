@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["ruamel.yaml>=0.18", "tomlkit>=0.13"]
+# dependencies = ["ruamel.yaml>=0.18", "tomlkit>=0.13", "pyyaml>=6.0.2,<7"]
 # ///
 """Tests for migrate-engine.py, l3io 3.x -> 4.x on BMad v7 -- run with: uv run test-engine.py
 
@@ -9,7 +9,7 @@ Each test builds a project the way `bmad migrate` leaves it after method's own m
 a v7 initiative under `_bmad-output/` (tickets.toml, epic folders, plans for stories past
 backlog) beside the untouched l3io source, then runs the engine over it. The initiative
 follows the layout `tickets.py` reads at the pinned upstream (`tickets_dir`, `load_folder`,
-`join_plans`: tickets.py:280-400 at e435a22).
+`join_plans`: bmod-method/scripts/tickets.py:192-470 at v7.2.1).
 """
 import importlib.util
 import io
@@ -153,7 +153,7 @@ class TestFixtureCorpus(unittest.TestCase):
 
 class TestMigrationFile(unittest.TestCase):
     """`bmad migrate` lists a file only when its [migration] table carries every field
-    (knowledge.py MIGRATION_FIELDS and `checklist`, :66-68, :446-455 at e435a22)."""
+    (knowledge.py MIGRATION_FIELDS and `checklist`, :110, :483-491 at v7.2.1)."""
 
     def setUp(self):
         with open(MIGRATION, "rb") as fh:
@@ -180,7 +180,7 @@ class TestMigrationFile(unittest.TestCase):
 class TestWaitsForMethod(Project):
     def test_l3io_migration_waits_for_method(self):
         """Review Focus 3. knowledge.py lists migrations sorted by (module, number)
-        (:128), so `l3io-pm`'s is offered BEFORE `method`'s; only detect can order them.
+        (:318), so `l3io-pm`'s is offered BEFORE `method`'s; only detect can order them.
         Without v7's initiative layout, detect does not match and --apply writes nothing."""
         self.make("sharded", v7=False)
         before = self.source_files()
@@ -214,15 +214,19 @@ class TestWaitsForMethod(Project):
         verified): both files are valid migrations, and `migrations` is sorted by module
         name, so `l3io-pm` precedes `method`. That ordering is why detect must wait."""
         tools = {rel: fetch(rel) for rel in (
+            # knowledge.py and every sibling it imports at the pin (it needs pyyaml too).
             "skills/core-tools/bmad/scripts/knowledge.py",
             "skills/core-tools/bmad/scripts/list_templates.py",
+            "skills/core-tools/bmad/scripts/bmod_utils.py",
+            "skills/core-tools/bmad/scripts/config_utils.py",
+            "skills/core-tools/bmad/scripts/frontmatter.py",
             "skills/method/bmod-method/migration-1.toml")}
         skills = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, skills, True)
         shutil.copytree(os.path.dirname(MIGRATION), skills / "bmod-l3io-pm")
         (skills / "bmod-method").mkdir()
         (skills / "bmod-method" / "bmod.toml").write_text(
-            '[bmod]\ncode = "method"\nversion = "6.13.0"\n', encoding="utf-8")
+            '[bmod]\ncode = "method"\nversion = "7.2.1"\n', encoding="utf-8")
         shutil.copyfile(tools["skills/method/bmod-method/migration-1.toml"],
                         skills / "bmod-method" / "migration-1.toml")
         bin_dir = skills.parent / (skills.name + "-bin")

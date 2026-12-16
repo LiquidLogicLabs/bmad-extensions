@@ -37,8 +37,8 @@ Setup does **not**:
 - collect or write core settings (anything under `core.`, such as `output_folder`) — the
   installer owns those, and asking again invites an answer that silently loses on the next
   install;
-- write a help CSV — the installer assembles `_bmad/_config/bmad-help.csv` from each
-  module's own `module-help.csv` at install time.
+- write a help CSV — the legacy 6.x installer assembles `_bmad/_config/bmad-help.csv` from
+  each module's own `module-help.csv` at install time.
 
 `{project-root}` is a **literal token** in config values — never substitute an actual path.
 It tells the consuming skill the value is relative to the project root.
