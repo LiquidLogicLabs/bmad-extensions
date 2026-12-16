@@ -85,13 +85,18 @@ def split_tokens(total: float, mix: dict) -> dict:
 # from the token estimate it should follow. `tokens_k` is a FRESH-token band (input + output
 # + cache_write); see FRESH_TOKEN_CLASSES. Do not raise it to meet a cache-inclusive actual:
 # cache_read is projected from the observed mix and belongs to orchestration, not scope.
+#
+# The tokens_k bands are sized for `bmad-build-auto` invoked `thorough`, the only way
+# l3io-execute builds. Basis: four `simple` tickets measured end to end (n=4, two runs):
+# 238-393k fresh, which simple's band x the cold-start fix factor (212-412k) brackets.
+# standard and complex keep the doubling every banded metric here already has per class.
 BASE_BANDS = {
     "simple":   {"man_hours": (2, 4),  "hitl_hours": (0.1, 0.3), "elapsed_hours": (0.5, 1.5),
-                 "tokens_k": (20, 50)},
+                 "tokens_k": (170, 330)},
     "standard": {"man_hours": (4, 8),  "hitl_hours": (0.2, 0.5), "elapsed_hours": (1, 3),
-                 "tokens_k": (40, 100)},
+                 "tokens_k": (340, 660)},
     "complex":  {"man_hours": (8, 16), "hitl_hours": (0.3, 1.0), "elapsed_hours": (2, 6),
-                 "tokens_k": (80, 200)},
+                 "tokens_k": (680, 1320)},
 }
 
 

@@ -2030,8 +2030,8 @@ class TestEstimateTokensAndCost(TestLayoutResolution):
     def test_split_preserves_the_total_exactly(self):
         got = pm.split_tokens(1160, pm.COLD_START_TOKEN_MIX)
         self.assertEqual(sum(got[c] for c in pm.TOKEN_CLASSES), 1160)
-        self.assertEqual(got["input"], 174)
-        self.assertEqual(got["cache_read"], 580)
+        self.assertEqual(got["input"], 1)
+        self.assertEqual(got["cache_read"], 1003)
 
     def test_split_absorbs_rounding_into_the_largest_class(self):
         got = pm.split_tokens(101, {"input": 0.33, "output": 0.33,
@@ -2046,16 +2046,16 @@ class TestEstimateTokensAndCost(TestLayoutResolution):
         _, node = self.load_node(self.story_file("E001-S01-003"))
         est = node["estimate"]
         tk = est["tokens_k"]
-        # standard band 40-100, midpoint 70, x scope 1.0 x fix 1.25 = 88 FRESH tokens.
+        # standard band 340-660, midpoint 500, x scope 1.0 x fix 1.25 = 625 FRESH tokens.
         # The band is fresh-scale (see FRESH_TOKEN_CLASSES), so cache_read is projected
         # from the mix on top rather than carved out of the band: under the cold-start
-        # mix the fresh share is 0.15+0.05+0.30 = 0.50 and cache_read is 0.50, so
-        # cache_read = 88 x (0.50/0.50) = 88 and the total is 176. The total exceeding
+        # mix the fresh share is 0.001+0.016+0.118 = 0.135 and cache_read is 0.865, so
+        # cache_read = 625 x (0.865/0.135) = 4005 and the total is 4630. The total exceeding
         # the band is the point -- it used to equal it, which is what put a
         # cache-inclusive actual and a fresh band on bases ~1000x apart.
-        self.assertEqual(sum(int(tk[c]) for c in pm.FRESH_TOKEN_CLASSES), 88)
-        self.assertEqual(int(tk["total"]), 176)
-        self.assertEqual(sum(int(tk[c]) for c in pm.TOKEN_CLASSES), 176)
+        self.assertEqual(sum(int(tk[c]) for c in pm.FRESH_TOKEN_CLASSES), 625)
+        self.assertEqual(int(tk["total"]), 4630)
+        self.assertEqual(sum(int(tk[c]) for c in pm.TOKEN_CLASSES), 4630)
         self.assertAlmostEqual(float(est["cost"]),
                                pm.cost_from_tokens(tk, "claude-opus-5"), places=2)
 
@@ -2238,10 +2238,10 @@ class TestRollupOrchestrationBand(TestLayoutResolution):
         _, node = (None, self.epic_node())
         est = node["estimate"]
         self.assertAlmostEqual(float(est["orchestration_ratios"]["tokens_k"]), 2.0, places=2)
-        # story total 176 (88 fresh + 88 projected cache_read, see
+        # story total 4630 (625 fresh + 4005 projected cache_read, see
         # test_estimate_story_derives_cost_from_the_split) x
-        # (1 + closure 0.10 + orchestration 2.0*0.8) = 176 * 2.70 = 475.2
-        self.assertEqual(int(est["tokens_k_min"]), 475)
+        # (1 + closure 0.10 + orchestration 2.0*0.8) = 4630 * 2.70 = 12501
+        self.assertEqual(int(est["tokens_k_min"]), 12501)
 
     def test_rollup_derives_cost_from_rolled_up_tokens(self):
         """cost is no longer banded independently (Task 10): it must be priced
@@ -2907,7 +2907,7 @@ class TestRates(Base):
 class TestFreshTokenScopeBasis(Base):
     """The scope ratio measures fresh tokens, not the cache-inclusive total.
 
-    BASE_BANDS' tokens_k numbers are fresh-token scale (20-200k) while actuals are
+    BASE_BANDS' tokens_k numbers are fresh-token scale while actuals are
     captured cache-inclusive. A real story measured 182,121k with 97.4% cache reads,
     so `actual.total / band` silently absorbed a ~1000x basis gap. The per-class
     evidence showed it was a basis error and not signal: the complex bucket read

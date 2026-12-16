@@ -457,9 +457,11 @@ Cold-start base bands per entry (`BASE_BANDS` in `pm-status.py`; no `cost` row, 
 
 | Classification | man_hours | hitl_hours | elapsed_hours | tokens_k |
 |---|---|---|---|---|
-| simple | 2–4 | 0.1–0.3 | 0.5–1.5 | 20–50 |
-| standard | 4–8 | 0.2–0.5 | 1–3 | 40–100 |
-| complex | 8–16 | 0.3–1.0 | 2–6 | 80–200 |
+| simple | 2–4 | 0.1–0.3 | 0.5–1.5 | 170–330 |
+| standard | 4–8 | 0.2–0.5 | 1–3 | 340–660 |
+| complex | 8–16 | 0.3–1.0 | 2–6 | 680–1320 |
+
+The `tokens_k` bands are fresh tokens sized for a `thorough` `bmad-build-auto` run, from four measured `simple` tickets (238–393k fresh, 1.65–2.93M in total); `standard` and `complex` double per class. The cold-start `cache_read` share is 0.865 of the total, so a cold-start `simple` estimate reads about 2.3M tokens. The `scope` ratio replaces the band after three samples.
 
 The fix reserve `F` (default 1.25) is a **cold-start prior only**. It fills the gap until a component has ≥3 calibration samples, then the learned ratios — which already encode fix overhead — supersede it. Stacking both would double-count fixes.
 

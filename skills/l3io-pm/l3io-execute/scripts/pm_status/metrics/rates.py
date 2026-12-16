@@ -161,7 +161,7 @@ the story asks for. A story that touches one file in a large repo reads the same
 corpus as one that touches ten. Folding it into the scope basis made the ratio
 measure the repo, not the story.
 
-This is not theoretical. BASE_BANDS' tokens_k numbers (20-200k) were authored as
+This is not theoretical. BASE_BANDS' tokens_k numbers (then 20-200k) were authored as
 fresh-token bands, but actuals are captured cache-inclusive: one observed story
 measured 182,121k with 97.4% of it cache reads. Dividing a cache-inclusive actual
 by a fresh-scale band gave a scope ratio absorbing a ~1000x basis gap in silence,
@@ -255,6 +255,8 @@ def cmd_rates(args) -> int:
 # ratio and not a component of its own: it is replaced by the observed mean
 # once three story samples carry class data (see observed_mix below). It
 # affects only how a banded TOTAL is SPLIT across classes — the banded total
-# itself is untouched by it.
-COLD_START_TOKEN_MIX = {"input": 0.15, "output": 0.05,
-                        "cache_write": 0.30, "cache_read": 0.50}
+# itself is untouched by it. The values are the pooled mix of the four `thorough`
+# `simple` builds BASE_BANDS' tokens_k rests on (input 0.00004, output 0.016,
+# cache_write 0.118, cache_read 0.866), so cache_read projects at ~6.4x fresh.
+COLD_START_TOKEN_MIX = {"input": 0.001, "output": 0.016,
+                        "cache_write": 0.118, "cache_read": 0.865}

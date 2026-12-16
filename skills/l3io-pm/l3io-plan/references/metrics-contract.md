@@ -687,9 +687,17 @@ uv run {pm_status} estimate-entries --project-root {project-root} --ticket-dir {
 
 | Classification | man_hours | hitl_hours | elapsed_hours | tokens_k |
 |---|---|---|---|---|
-| simple | 2–4 | 0.1–0.3 | 0.5–1.5 | 20–50 |
-| standard | 4–8 | 0.2–0.5 | 1–3 | 40–100 |
-| complex | 8–16 | 0.3–1.0 | 2–6 | 80–200 |
+| simple | 2–4 | 0.1–0.3 | 0.5–1.5 | 170–330 |
+| standard | 4–8 | 0.2–0.5 | 1–3 | 340–660 |
+| complex | 8–16 | 0.3–1.0 | 2–6 | 680–1320 |
+
+The `tokens_k` bands are sized for `bmad-build-auto` invoked `thorough`, the only way
+`l3io-execute` builds. They rest on four `simple` tickets measured end to end (two runs,
+`docs/superpowers/notes/2026-11-17-phase-4-r3-transcript.md` and
+`2026-12-16-r3-v7.2.1-transcript.md` in the l3io repository): 238–393k fresh tokens and
+1,651–2,928k in total, which `simple`'s band × the cold-start `F` (212–412k fresh) brackets.
+`standard` and `complex` keep the doubling per class that every banded metric here has. Four
+tickets is a small basis; the `scope` ratio replaces it after three samples on a real project.
 
 The model's only job is choosing the classification; `estimate-entries` looks up the band,
 applies the calibrated `scope_ratio` (per metric) and `fix_factor`, and writes the estimate
@@ -710,7 +718,7 @@ is still *read* as a fallback for every metric, but `estimate-entries` never wri
 `cost` is **not** one of the banded/calibrated metrics. `estimate-entries` prices it by splitting
 the banded `tokens_k` total across the four classes — using `observed_mix` (the mean observed
 split once ≥3 story samples carry class data) or, below that, the cold-start assumption
-`COLD_START_TOKEN_MIX = {input: 0.15, output: 0.05, cache_write: 0.30, cache_read: 0.50}` — and
+`COLD_START_TOKEN_MIX = {input: 0.001, output: 0.016, cache_write: 0.118, cache_read: 0.865}` — and
 running the split through `cost_from_tokens` for `--model` (falling back to
 `DEFAULT_ESTIMATE_MODEL = "claude-opus-5"` when omitted). Its epic roll-up does the same for
 the rolled-up `tokens_k_min`/`tokens_k_max` range. This keeps `cost` arithmetically bound to
@@ -719,7 +727,7 @@ and independently calibrated cost figure could (and, before this rework, did).
 
 #### The band is FRESH tokens; `cache_read` is projected, not banded
 
-`BASE_BANDS`' `tokens_k` numbers (20–200k) are **fresh tokens** — `input + output +
+`BASE_BANDS`' `tokens_k` numbers (170–1,320k) are **fresh tokens** — `input + output +
 cache_write` — and always were. `cache_read` is not in them and must never be added to them.
 
 The reason is what each measures. Fresh tokens track how much work a story asks for.
@@ -755,8 +763,9 @@ purge runs, `active_scope_ratio` refuses to apply a `tokens_k` ratio at all, so 
 
 `COLD_START_TOKEN_MIX` is an **assumption, not a measurement** — it affects only how a banded
 fresh total is *split*, and what `cache_read` is projected against, never the band itself.
-Note how far it sits from the one project measured so far (0.50 assumed against 0.974
-observed): it is superseded by `observed_mix` after three story closes, and that supersession
+It is the pooled mix of the four `thorough` builds the bands rest on (`cache_read` 0.866
+observed, so `cache_read` projects at about 6.4× fresh); one earlier project measured 0.974. It
+is superseded by `observed_mix` after three story closes, and that supersession
 is the mechanism, not a fallback. `observed_mix` reads
 `cal["token_mix"]["samples"]`, a list of per-story observed class fractions recorded by
 `record_story_sample` whenever a story's actual `tokens_k` mapping has a positive `total`; it
@@ -778,7 +787,12 @@ For each calibrated metric:
 - Closure band: apply the calibrated `closure` ratio for that level when it has activated
   (`total × (1 + ratio × band)`); otherwise the cold-start band applies at both ends, which
   is the same formula at `ratio = 1.0` (`COLD_START_CLOSURE_BAND = (0.10, 0.25)` —
-  **10%/25%**; there is no separate 15%/20% split).
+  **10%/25%**; there is no separate 15%/20% split). Two measured `bmad-retrospective`
+  closures of two-ticket epics read 0.51 and 0.55 of their tickets' tokens (2,463k and
+  2,524k), above the band. The band is left as it is: a third, one-ticket closure measured
+  about the same total (2,367k), so closure behaves like a near-fixed cost per epic, and a
+  fraction fitted to two-ticket epics would overstate every larger one. Small epics read low
+  at cold start; the `closure` ratio corrects it after three closures.
 - Orchestration band: apply the calibrated `orchestration` **fraction** for that level when it
   has activated (`total × fraction × ORCH_SPREAD`, `ORCH_SPREAD = (0.8, 1.2)`); otherwise it
   contributes **nothing** — there is no cold-start prior for orchestration, unlike closure (see
@@ -902,7 +916,7 @@ uv run {pm_status} estimate-entries --project-root {project-root} --ticket-dir {
 ```
 
 `estimate-entries` looks up `BASE_BANDS["complex"]` (man_hours 8–16, hitl_hours 0.3–1.0,
-elapsed_hours 2–6, tokens_k 80–200), takes each midpoint, and multiplies by that metric's own
+elapsed_hours 2–6, tokens_k 680–1320), takes each midpoint, and multiplies by that metric's own
 scope ratio and the classification's fix multiplier — `fix_mult` = `F` = `1.25` here, since
 `fix` has no active cohorts yet:
 
@@ -910,14 +924,15 @@ scope ratio and the classification's fix multiplier — `fix_mult` = `F` = `1.25
 man_hours     = 12    × 1.10 × 1.25 = 16.5      (scope ratio active)
 hitl_hours    = 0.65  × 1.00 × 1.25 =  0.81      (scope ratio cold-start)
 elapsed_hours =  4    × 1.00 × 1.25 =  5.0       (scope ratio cold-start)
-tokens_k      =140    × 1.00 × 1.25 =175         (scope ratio cold-start, rounded to int)
+tokens_k      =1000   × 1.00 × 1.25 =1250        (fresh; scope ratio cold-start, rounded to int)
 ```
 
-`cost` is then priced from that 175K `tokens_k` total: split across the four classes by
-`observed_mix` (or, below 3 samples, `COLD_START_TOKEN_MIX`) and run through `cost_from_tokens`
-for the model bound at estimate time (`--model`, or `DEFAULT_ESTIMATE_MODEL` if omitted) —
-say `cost = 0.72` under the cold-start mix and `claude-opus-5` rates (175K splits to
-26/9/52/88 across input/output/cache_write/cache_read, priced at $5/$25/$6.25/$0.50 per M).
+`cost` is then priced from that 1250K fresh total: split across the three fresh classes by
+`observed_mix` (or, below 3 samples, `COLD_START_TOKEN_MIX`), with `cache_read` projected on
+top, and run through `cost_from_tokens` for the model bound at estimate time (`--model`, or
+`DEFAULT_ESTIMATE_MODEL` if omitted) — `cost = 14.58` under the cold-start mix and
+`claude-opus-5` rates (1250K splits to 9/148/1093 across input/output/cache_write, `cache_read`
+projects to 8009 for a 9259K total, priced at $5/$25/$6.25/$0.50 per M).
 
 The written `estimate.scope_ratios` is `{man_hours: 1.1, hitl_hours: 1.0, elapsed_hours: 1.0,
 tokens_k: 1.0}` — one entry per calibrated metric, each the ratio actually applied to that
