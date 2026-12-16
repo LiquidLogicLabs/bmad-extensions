@@ -151,13 +151,14 @@ def put_metrics(tbl, values: dict) -> None:
 
 
 def read_entries(ticket_dir_toml: str) -> dict:
-    """{str(id): entry} from a v7 `tickets.toml`, READ ONLY (stdlib tomllib). Missing -> {}."""
+    """{str(id): entry} from a v7 `tickets.toml`, READ ONLY (stdlib tomllib). Missing -> {}.
+    Decoded as utf-8-sig, as `tickets.py` reads it: a byte-order mark is not an error."""
     if not os.path.isfile(ticket_dir_toml):
         return {}
     with open(ticket_dir_toml, "rb") as fh:
         try:
-            data = tomllib.load(fh)
-        except tomllib.TOMLDecodeError as e:
+            data = tomllib.loads(fh.read().decode("utf-8-sig"))
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
             _die_usage(f"{ticket_dir_toml} is not valid TOML: {e}")
     return {str(e.get("id")): e for e in data.get("entry", []) if isinstance(e, dict)}
 

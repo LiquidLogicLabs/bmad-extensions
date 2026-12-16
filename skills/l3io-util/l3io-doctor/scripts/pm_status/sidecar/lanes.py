@@ -42,15 +42,15 @@ def lane_count(project_root: str) -> int:
 
 def _epic_slugs(initiative_dir: str) -> set:
     """Every epic the initiative names: its `[[epic]]` slugs and its `epic-*` folders. Read
-    only, with the stdlib reader, as `tickets.py` itself reads it."""
+    only, with the stdlib reader, as `tickets.py` itself reads it (a byte-order mark allowed)."""
     folder = nodes.v7_tickets_folder(initiative_dir)
     slugs = set()
     toml = os.path.join(folder, "tickets.toml")
     if os.path.isfile(toml):
         with open(toml, "rb") as fh:
             try:
-                data = tomllib.load(fh)
-            except tomllib.TOMLDecodeError as e:
+                data = tomllib.loads(fh.read().decode("utf-8-sig"))
+            except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
                 _die_usage(f"{toml} is not valid TOML: {e}")
         slugs |= {str(e.get("slug")) for e in data.get("epic", []) if isinstance(e, dict)}
     if os.path.isdir(folder):

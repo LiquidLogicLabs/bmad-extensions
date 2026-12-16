@@ -1071,6 +1071,25 @@ class TestEpicClose(Project):
         self.assertEqual(self.epic_side()["actual"]["tokens_k"], "N/A")
 
 
+class TestByteOrderMark(unittest.TestCase):
+    """v7.2.1's tickets.py decodes tickets.toml as utf-8-sig (#3385): a Windows editor's
+    byte-order mark is a valid tree there, so it must be one here too."""
+
+    def test_read_entries_and_epic_slugs_accept_a_bom(self):
+        import importlib
+        lanes = importlib.import_module("pm_status.sidecar.lanes")
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        tickets = os.path.join(d, "tickets")
+        os.makedirs(tickets)
+        with open(os.path.join(tickets, "tickets.toml"), "wb") as fh:
+            fh.write(b'\xef\xbb\xbf[[epic]]\r\nid = 1\r\nslug = "epic-cart"\r\n\r\n'
+                     b'[[entry]]\r\nid = 2\r\ntitle = "x"\r\n')
+        self.assertEqual(list(pm.sidecar.read_entries(os.path.join(tickets, "tickets.toml"))),
+                         ["2"])
+        self.assertIn("epic-cart", lanes._epic_slugs(d))
+
+
 class TestNoBytecode(unittest.TestCase):
     """v7 installs pm_status under `_bmad/l3io-pm/scripts/`, and a project that commits `_bmad/`
     (the only kind whose worktrees can run a build) would see a `__pycache__/` appear there on

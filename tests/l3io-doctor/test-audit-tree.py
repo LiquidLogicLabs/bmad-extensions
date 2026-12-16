@@ -101,6 +101,21 @@ class TestFindings(Tree):
         code, ids, out = self.ids()
         self.assertEqual((code, ids), (0, set()), out)
 
+    def test_a_windows_edited_tree_is_still_clean(self):
+        """v7.2.1's tickets.py reads utf-8-sig and keeps CRLF (#3385, #3387), and its
+        frontmatter fences may carry trailing blanks. A BOM on tickets.toml or a leaf, CRLF
+        line ends, or `--- ` fences are not findings; read narrowly, they were a false 1k."""
+        bom = b"\xef\xbb\xbf"
+        toml = self.epic / "tickets" / "tickets.toml"
+        toml.write_bytes(bom + toml.read_bytes().replace(b"\n", b"\r\n"))
+        story = leaf("story", 1, "Scaffold", "epic-cart", None).replace("---\n", "--- \n", 1)
+        (self.epic / "tickets" / "story-scaffold.md").write_bytes(
+            bom + story.replace("\n", "\r\n").encode("utf-8"))
+        self.tk("story-scaffold-plan.md", plan(1, "done"))
+        (self.backlog / "bug-total-wrong.md").write_bytes(bom + leaf().encode("utf-8"))
+        code, ids, out = self.ids()
+        self.assertEqual((code, ids), (0, set()), out)
+
     def test_audit_tree_findings_1a_to_1l(self):
         """One fixture per finding that has a v7 meaning; the rest are in NO_V7_MEANING."""
         cases = {

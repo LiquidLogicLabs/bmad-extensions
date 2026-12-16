@@ -692,9 +692,11 @@ class TestV7Leaf(Project):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_a_container_is_refused(self):
-        r = self.sa7(v7_leaf(kind="epic"))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("container", r.stderr)
+        for kind in ("program", "initiative", "epic"):
+            with self.subTest(kind):
+                r = self.sa7(v7_leaf(kind=kind))
+                self.assertEqual(r.returncode, 2)
+                self.assertIn(f"a v7 {kind} is a container", r.stderr)
 
     def test_a_pointer_outside_the_project_does_not_resolve(self):
         outside = os.path.join(os.path.dirname(self.root), "outside.md")

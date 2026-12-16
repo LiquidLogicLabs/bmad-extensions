@@ -177,6 +177,32 @@ class TestMigrationFile(unittest.TestCase):
             self.assertIn(datum, text)
 
 
+class TestFrontmatterFences(unittest.TestCase):
+    """The engine reads a plan's frontmatter wherever v7 does (frontmatter.py `_FENCE` at
+    v7.2.1): a fence may carry trailing blanks and a CRLF, and the file a BOM. Reading any of
+    these as `{}` leaves the ticket planless, and the run refuses it."""
+
+    def read(self, data: bytes) -> dict:
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "p.md").write_bytes(data)
+        return eng._frontmatter(d / "p.md")
+
+    def test_fences_v7_accepts(self):
+        for name, data in (
+                ("lf", b"---\nticket: '7'\nstatus: built\n---\nbody\n"),
+                ("crlf", b"---\r\nticket: '7'\r\nstatus: built\r\n---\r\nbody\r\n"),
+                ("trailing blanks", b"--- \nticket: '7'\nstatus: built\n---\t \nbody\n"),
+                ("bom crlf trailing", b"\xef\xbb\xbf---  \r\nticket: '7'\r\nstatus: built\r\n--- \r\n"),
+                ("closing fence at eof", b"---\nticket: '7'\nstatus: built\n---")):
+            with self.subTest(name):
+                self.assertEqual(self.read(data), {"ticket": "7", "status": "built"})
+
+    def test_no_frontmatter_is_empty(self):
+        for data in (b"# title\n", b"x---\nticket: '7'\n---\n", b"---\nticket: '7'\n"):
+            self.assertEqual(self.read(data), {})
+
+
 class TestWaitsForMethod(Project):
     def test_l3io_migration_waits_for_method(self):
         """Review Focus 3. knowledge.py lists migrations sorted by (module, number)

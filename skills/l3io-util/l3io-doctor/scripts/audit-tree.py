@@ -45,7 +45,9 @@ PLAN_STATUSES = ("", "draft", "ready-for-dev", "in-progress", "in-review", "buil
 LEAF_TYPES = ("story", "spike", "bug")
 SEVERITIES = ("P0", "P1", "P2", "P3")
 LEAF_RE = re.compile(r"^(story|spike|bug)-.+\.md$")
-FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
+# The fences v7 reads (frontmatter.py `_FENCE` at v7.2.1): trailing blanks and CRLF allowed.
+FRONTMATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)^---[ \t]*(?:\r?\n|\Z)",
+                            re.DOTALL | re.MULTILINE)
 CODE_MARKER_RE = re.compile(r"code-marker \(?([^():\s]+):(\d+)\)?")
 SIDECAR = "l3io.toml"
 PLAN_SIDECAR_SUFFIX = "-plan.l3io.toml"
@@ -53,7 +55,7 @@ SOFIA = "Sofia (bmad-agent-po)"
 
 
 def frontmatter(path: Path) -> dict:
-    m = FRONTMATTER_RE.match(path.read_text(encoding="utf-8", errors="replace"))
+    m = FRONTMATTER_RE.match(path.read_text(encoding="utf-8-sig", errors="replace"))
     if not m:
         return {}
     try:
@@ -101,8 +103,8 @@ class Audit:
         if not path.is_file():
             return None
         try:
-            data = tomllib.loads(path.read_text(encoding="utf-8"))
-        except tomllib.TOMLDecodeError:
+            data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError):
             return None
         return [str(e.get("id")) for e in data.get("entry", []) if isinstance(e, dict)]
 
@@ -187,7 +189,7 @@ class Audit:
         side = folder / SIDECAR
         if side.is_file() and entries is not None:
             try:
-                data = tomllib.loads(side.read_text(encoding="utf-8"))
+                data = tomllib.loads(side.read_text(encoding="utf-8-sig"))
             except tomllib.TOMLDecodeError as e:
                 self.add("1b", side, f"not valid TOML ({e})", "report only -- fix by hand")
                 data = {}
@@ -216,7 +218,7 @@ class Audit:
             self.add("1l", s, f"plan sidecar whose plan {plan_name} is gone", repair)
 
     def marker(self, p):
-        text = p.read_text(encoding="utf-8", errors="replace")
+        text = p.read_text(encoding="utf-8-sig", errors="replace")
         m = CODE_MARKER_RE.search(FRONTMATTER_RE.sub("", text, count=1))
         if not m:
             return

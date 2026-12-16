@@ -87,7 +87,11 @@ PLAN_STATUS = {"backlog": "draft", "ready-for-dev": "ready-for-dev",
                "in-progress": "in-progress", "review": "in-review", "done": "done",
                "blocked": "blocked"}
 PLAN_DATA = ("actual", "completion_evidence", "calibration_sampled_at")
-FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
+# The fences v7 reads (frontmatter.py `_FENCE` at v7.2.1): each starts a line and may carry
+# trailing blanks and a CRLF; the reader strips a BOM. A narrower pattern reads a plan v7 joins
+# as having no frontmatter, and the run then refuses that ticket as planless.
+FRONTMATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)^---[ \t]*(?:\r?\n|\Z)",
+                            re.DOTALL | re.MULTILINE)
 LEAF_TYPES = ("story", "spike", "bug")
 
 

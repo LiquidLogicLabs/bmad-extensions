@@ -568,8 +568,8 @@ def all_story_files(ctx):
 # -- v7 leaves ------------------------------------------------------------------------------ #
 
 # A BMad v7 ticket's frontmatter `type`. A container's acceptance criteria are its children's,
-# so only a leaf is checked.
-V7_CONTAINER_TYPES = frozenset({"initiative", "epic"})
+# so only a leaf is checked. v7.2.1's containers (tickets.py CONTAINER_TYPES) add `program`.
+V7_CONTAINER_TYPES = frozenset({"program", "initiative", "epic"})
 _FM_TYPE_RE = re.compile(r"""^type:\s*["']?([A-Za-z-]+)""")
 # The work types modules.l3io-pm.business_ac_required names (config-resolution.md).
 WORK_TYPES = ("CODE", "DOCS", "CONFIG", "MIXED")
