@@ -171,6 +171,20 @@ test("checkWireIn judges the kind against the shipped default", () => {
     findings.join("\n"));
 });
 
+// Winston ships `menu = []` and `persistent_facts = []`: an empty default says nothing about its
+// items, so the leaf name decides, as v7's override validator does (_validate_list_payload).
+test("checkWireIn types an empty default by its leaf: menu holds tables, the rest strings", () => {
+  const architect = parseToml(["[agent]", "persistent_facts = []", "menu = []", ""].join("\n"));
+  const findings = checkWireIn(parseToml(wireIn([
+    { id: "ok-menu", skill: "bmad-agent-architect", kind: "keyed", path: "agent.menu" },
+    { id: "ok-facts", skill: "bmad-agent-architect", kind: "list", path: "agent.persistent_facts" },
+    { id: "bad-menu", skill: "bmad-agent-architect", kind: "list", path: "agent.menu" },
+    { id: "bad-facts", skill: "bmad-agent-architect", kind: "keyed", path: "agent.persistent_facts" },
+  ])), { "bmad-agent-architect": architect });
+  const named = findings.map((f) => f.match(/^([^:]+):/)[1]).sort();
+  assert.deepEqual(named, ["bad-facts", "bad-menu"], findings.join("\n"));
+});
+
 test("checkWireIn reports a skill whose customize.toml was not supplied", () => {
   const findings = checkWireIn(parseToml(wireIn([
     { id: "orphan", skill: "bmad-unknown", kind: "scalar", path: "workflow.on_complete" },

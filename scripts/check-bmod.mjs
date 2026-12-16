@@ -84,10 +84,14 @@ const isTable = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // The kind of entry a shipped default accepts, as render_skill.py's
 // _resolve_customization_value types it, or null for a default no wire-in kind can set.
-function kindOf(value) {
+// An EMPTY default array says nothing about its items, so its leaf name decides, as v7's own
+// override validator does (config_utils.py _validate_list_payload): `menu` holds tables keyed
+// by `code` (Winston ships `menu = []`), every other empty array holds strings.
+function kindOf(value, leaf) {
   if (typeof value === "string") return "scalar";
   if (Array.isArray(value)) {
     if (value.length > 0 && value.every(isTable)) return "keyed";
+    if (value.length === 0 && leaf === "menu") return "keyed";
     return "list";
   }
   return null;
@@ -110,7 +114,7 @@ export function checkWireIn(wireIn, customize) {
         `every render of ${e.skill} (render_skill.py:140-151)`);
       continue;
     }
-    const want = kindOf(value);
+    const want = kindOf(value, e.path.split(".").at(-1));
     if (want !== e.kind) {
       findings.push(`${e.id}: ${e.skill}'s ${e.path} takes a ${want ?? "non-string value"}, ` +
         `not a ${e.kind} entry; the render would halt on its type (render_skill.py:343-360)`);
