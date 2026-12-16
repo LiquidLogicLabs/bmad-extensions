@@ -20,7 +20,6 @@ import sys
 from .. import core
 from ..core import (
     METRIC_FIELDS,
-    _exit_code_or_fail,
     _is_na,
     _is_number,
     _num_or_none,
@@ -123,11 +122,12 @@ def tests_passing(runs) -> bool:
     passed: a story shipped `tests_passing: true` having broken a suite it never ran. A
     command and an exit code are falsifiable by anyone who re-runs them.
 
-    DERIVATION RULE: `all(exit_code == 0)` over the **last run of each distinct command**,
+    DERIVATION RULE: every run met its expectation (`run_passed`: the exit code is the
+    run's `expected_exit`, 0 when absent) over the **last run of each distinct command**,
     not over every run ever appended, so the normal fix-then-rerun cycle -- `pytest` -> 1,
     fix, `pytest` -> 0 -- closes green while the failed run stays in `test_runs` as
-    evidence. A command whose last run is non-zero still derives False, however many green
-    runs preceded it."""
+    evidence. A command whose last run missed its expected exit still derives False, however
+    many green runs preceded it."""
     # Last run wins per distinct command (see the docstring's DERIVATION RULE).
     # dict keeps insertion order and a re-run overwrites in place, so this is the
     # latest verdict for each command, in the order the commands first appeared.
@@ -139,10 +139,41 @@ def tests_passing(runs) -> bool:
             latest[("__malformed__", id(r))] = r
             continue
         latest[r.get("command")] = r
-    return all(
-        _exit_code_or_fail(r.get("exit_code") if isinstance(r, dict) else None) == 0
-        for r in latest.values()
-    )
+    return all(isinstance(r, dict) and run_passed(r) for r in latest.values())
+
+
+def run_passed(run: dict) -> bool:
+    """One recorded run met its expectation: its exit code is the `expected_exit` the
+    plan's Verification row states -- 0 when absent, a whole number, or `"nonzero"` for a
+    negative row (`IF … THEN` requirements in v7's story template are checked by a command
+    that must fail). An unreadable exit code or expectation never derives a pass."""
+    raw = run.get("exit_code")
+    if raw is None:
+        return False
+    try:
+        code = int(raw)
+    except (TypeError, ValueError):
+        return False
+    expected = parse_expected_exit(run.get("expected_exit", 0))
+    if expected is None:
+        return False
+    return code != 0 if expected == EXPECT_NONZERO else code == expected
+
+
+EXPECT_NONZERO = "nonzero"
+
+
+def parse_expected_exit(v):
+    """`expected_exit` as a whole number >= 0 or `EXPECT_NONZERO`; None when unreadable."""
+    if isinstance(v, str) and v.strip().lower() == EXPECT_NONZERO:
+        return EXPECT_NONZERO
+    if isinstance(v, bool):
+        return None
+    try:
+        n = int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 0 else None
 
 
 def verify_node(args, node, label, kind, judge_status=True) -> int:

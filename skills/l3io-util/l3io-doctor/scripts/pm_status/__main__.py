@@ -47,8 +47,10 @@ Subcommands
                 DERIVED — --cost/--cost-low/--cost-high are declared but always rejected;
                 estimate-entries computes an estimate from the calibrated bands instead)
   add-test-run  --project-root P  --plan-file PATH  --command CMD  --exit-code N
-                (appends {command, exit_code} to completion_evidence.test_runs in the ticket
-                sidecar and derives completion_evidence.tests_passing as all(exit_code == 0)
+                [--expected-exit N|nonzero]
+                (appends {command, exit_code[, expected_exit]} to completion_evidence.test_runs
+                in the ticket sidecar and derives completion_evidence.tests_passing as "every
+                exit_code is its expected_exit" (0 when absent; nonzero for a negative row)
                 over the LAST run of each distinct command -- record failures too, a
                 re-run of the same command supersedes them for the boolean only)
   usage         [TRANSCRIPT ...]  [--claude-session ID] [--state-root S]

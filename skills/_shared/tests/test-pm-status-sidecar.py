@@ -226,6 +226,28 @@ class TestBoundary(Project):
                          "_bmad-output/initiative-checkout/tickets/epic-cart/tickets/"
                          "story-ui-shell-plan.md")
 
+    def test_add_test_run_compares_the_exit_with_the_one_its_row_expects(self):
+        """A negative Verification row (`IF … THEN`) passes on the failing exit it expects,
+        and only on that; an unreadable expectation is refused and records nothing."""
+        r, plan = self.root, self.plans[2]
+        side = os.path.join(self.tdir, "story-ui-shell-plan.l3io.toml")
+        for argv, passing in ((["--command", "cli --bogus", "--exit-code", "2",
+                                "--expected-exit", "2"], True),
+                              (["--command", "pytest --mutant", "--exit-code", "1",
+                                "--expected-exit", "nonzero"], True),
+                              (["--command", "cli --bogus", "--exit-code", "0",
+                                "--expected-exit", "2"], False)):
+            self.run_cli("add-test-run", "--project-root", r, "--plan-file", plan, *argv)
+            ce = self.load_toml(side)["completion_evidence"]
+            self.assertIs(ce["tests_passing"], passing, argv)
+        self.assertEqual([t.get("expected_exit", 0) for t in ce["test_runs"]],
+                         [2, "nonzero", 2])
+        bad = self.run_cli("add-test-run", "--project-root", r, "--plan-file", plan,
+                           "--command", "x", "--exit-code", "1", "--expected-exit", "maybe",
+                           check=False)
+        self.assertEqual(bad.returncode, 2, bad.stderr)
+        self.assertEqual(len(self.load_toml(side)["completion_evidence"]["test_runs"]), 3)
+
     def test_the_3x_node_address_is_gone(self):
         """The 3.x address retired in Phase 6: a node key or a state root is no flag of these
         verbs any more, and the v7 address is required, so each call is a usage error."""

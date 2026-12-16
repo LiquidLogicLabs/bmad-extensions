@@ -371,6 +371,38 @@ class TestBuildHooks(Project):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("transcript", r.stderr)
 
+    def test_a_verification_row_that_expects_a_failing_exit_passes_when_it_fails(self):
+        """v7.2.1's story template writes `IF … THEN` requirements as negative Verification
+        rows (`hello.py --bogus` → non-zero exit), and l3io's readiness check requires one.
+        Found by R3 at v7.2.1: recorded as a bare exit code, every such row derived
+        `tests_passing = false` on a build whose every check had passed. The run carries the
+        exit the row expects, so the derivation compares like with like."""
+        self.transcript(datetime.now(UTC))
+        r = self._close_under("claude", "--test-run 'python3 hello.py --bogus=2:2' "
+                                        "--test-run 'pytest -q --mutant=1:nonzero'")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ce = self.sidecar()["completion_evidence"]
+        self.assertEqual([(t["command"], t["exit_code"], t.get("expected_exit", 0))
+                          for t in ce["test_runs"]],
+                         [("pytest -q", 0, 0), ("python3 hello.py --bogus", 2, 2),
+                          ("pytest -q --mutant", 1, "nonzero")])
+        self.assertIs(ce["tests_passing"], True)
+
+    def test_a_failing_exit_that_was_not_expected_still_fails(self):
+        self.transcript(datetime.now(UTC))
+        for extra in ("--test-run 'python3 hello.py --bogus=0:2'",
+                      "--test-run 'pytest -q --mutant=0:nonzero'",
+                      "--test-run 'python3 hello.py=2'"):
+            with self.subTest(extra=extra):
+                r = self._close_under("claude", extra)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIs(self.sidecar()["completion_evidence"]["tests_passing"], False)
+
+    def test_an_unreadable_expected_exit_is_refused(self):
+        r = self._close_under("claude", "--test-run 'pytest -q=2:maybe'")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("expected", r.stderr)
+
     def test_close_with_no_plan_file_records_the_bracket_only(self):
         """bmad-build's quick path can finish with no plan. The close still pairs the bracket
         in `events.jsonl` and commits it; there is no ticket to carry an actual or a sample."""

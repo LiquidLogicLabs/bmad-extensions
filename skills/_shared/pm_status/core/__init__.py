@@ -645,20 +645,6 @@ def _iter_count(v):
     return int(f)
 
 
-def _exit_code_or_fail(v) -> int:
-    """An exit code that will not parse is a failure, never a pass.
-
-    test_runs is hand-editable YAML, and `_iter_count` already exists here
-    because historical nodes hold strings. Same tolerance — but the fallback is
-    asymmetric on purpose: an unreadable exit code must never derive
-    `tests_passing: true`.
-    """
-    try:
-        return int(v)
-    except (TypeError, ValueError):
-        return 1
-
-
 def _mid(est, low_key: str, high_key: str):
     """Midpoint of a range-form estimate. None if either bound is missing/non-numeric."""
     lo, hi = _num_or_none(est.get(low_key)), _num_or_none(est.get(high_key))

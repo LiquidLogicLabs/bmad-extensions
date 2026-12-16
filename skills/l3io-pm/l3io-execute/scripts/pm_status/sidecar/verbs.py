@@ -51,9 +51,10 @@ def write_ticket_actual(path: str, provided: dict) -> None:
         sidecar.put_metrics(tbl, provided)
 
 
-def record_test_run(path: str, command: str, exit_code: int) -> bool:
+def record_test_run(path: str, command: str, exit_code: int, expected_exit=0) -> bool:
     """Append one run to `completion_evidence.test_runs` and re-derive `tests_passing`
-    from the last run of each distinct command. Returns the derived value."""
+    from the last run of each distinct command. `expected_exit` (a number, or `nonzero`)
+    is written only when it is not 0. Returns the derived value."""
     tk = sidecar._tomlkit()
     with sidecar.edit(path) as doc:
         ce = sidecar.table(doc, "completion_evidence")
@@ -62,6 +63,8 @@ def record_test_run(path: str, command: str, exit_code: int) -> bool:
         run = tk.table()
         run["command"] = command
         run["exit_code"] = int(exit_code)
+        if expected_exit != 0:
+            run["expected_exit"] = expected_exit
         ce["test_runs"].append(run)
         ce["tests_passing"] = verbs.tests_passing(sidecar.plain(ce["test_runs"]))
         return bool(ce["tests_passing"])
@@ -142,7 +145,12 @@ def _add_test_run(args) -> int:
         return 2
     plan, path = _plan_or_die(args.plan_file)
     nodes.project_state_root(args.project_root)
-    passing = record_test_run(path, args.command, args.exit_code)
+    expected = verbs.parse_expected_exit(args.expected_exit)
+    if expected is None:
+        sys.stderr.write(f"ERROR --expected-exit must be a whole number or "
+                         f"'{verbs.EXPECT_NONZERO}', got {args.expected_exit!r}\n")
+        return 2
+    passing = record_test_run(path, args.command, args.exit_code, expected)
     sys.stdout.write(f"OK {os.path.basename(plan)} test run recorded "
                      f"({args.command} -> {args.exit_code}); tests_passing={passing}\n")
     return 0
@@ -224,6 +232,9 @@ def register(sub):
     plan_address_args(a)
     a.add_argument("--command", required=True, help="the test command actually executed")
     a.add_argument("--exit-code", dest="exit_code", type=int, required=True)
+    a.add_argument("--expected-exit", dest="expected_exit", default="0",
+                   help="the exit its Verification row expects: a number or 'nonzero' "
+                        "(default 0)")
     a.set_defaults(func=_add_test_run)
 
     rc = sub.add_parser("sidecar-reconcile",

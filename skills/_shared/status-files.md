@@ -547,7 +547,9 @@ plan sidecar's `dispatch` list and writes `actual` as the sum of that list (toke
 Claude transcript over the bracket; under Codex and Copilot the counts the agent passes as
 `--tokens-*`, refused when missing because `N/A` is forbidden there; `N/A` under `other`;
 `cost` derived), records each
-`--test-run`, and takes `fix_iterations` from the plan's `review_loop_iteration`. It takes one
+`--test-run` (`COMMAND=EXIT`, or `COMMAND=EXIT:EXPECTED` for a Verification row that
+expects a failing exit, stored as `expected_exit`; `tests_passing` holds when the last run of
+each command exited as its row expected), and takes `fix_iterations` from the plan's `review_loop_iteration`. It takes one
 calibration sample per ticket, and only when the plan reads `built` or `done` and the entry's
 `[entry.<id>].estimate` exists: an estimate made after the build is not a prediction. It then
 commits each path it wrote inside the current worktree, and nothing else, as

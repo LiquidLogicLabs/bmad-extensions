@@ -46,7 +46,7 @@ import re
 import sys
 from datetime import UTC, datetime
 
-from .. import nodes, sidecar
+from .. import nodes, sidecar, verbs
 from ..core import (
     _atomic_text_write,
     _die_usage,
@@ -165,13 +165,21 @@ def _claim(spool: str, key: str) -> tuple:
 
 
 def _parse_test_runs(raw: list) -> list:
+    """(command, exit code, expected exit) per `--test-run 'COMMAND=EXIT[:EXPECTED]'`.
+    EXPECTED is the exit the plan's Verification row states: a whole number, or `nonzero`
+    for a negative row; it defaults to 0."""
     runs = []
     for item in raw or []:
         cmd, sep, code = item.rpartition("=")
         if not sep or not cmd.strip():
-            _die_usage(f"--test-run takes 'COMMAND=EXIT_CODE', got {item!r}")
+            _die_usage(f"--test-run takes 'COMMAND=EXIT_CODE[:EXPECTED_EXIT]', got {item!r}")
+        code, colon, want = code.partition(":")
+        expected = verbs.parse_expected_exit(want) if colon else 0
+        if expected is None:
+            _die_usage(f"--test-run {item!r}: the expected exit after ':' must be a whole "
+                       f"number or '{verbs.EXPECT_NONZERO}'")
         try:
-            runs.append((cmd.strip(), int(code)))
+            runs.append((cmd.strip(), int(code), expected))
         except ValueError:
             _die_usage(f"--test-run {item!r}: the exit code after the last '=' must be a "
                        "whole number")
@@ -433,8 +441,8 @@ def cmd_build_close(args) -> int:
         append_event(state_root, {"ts": _iso(now), "event": "actual", "from": None,
                                   "to": None, "session": args.session_id, "node": "ticket",
                                   "key": ticket, "plan": rel})
-        for command, code in runs:
-            sidecar_verbs.record_test_run(sidecar_path, command, code)
+        for command, code, expected in runs:
+            sidecar_verbs.record_test_run(sidecar_path, command, code, expected)
         if since:
             why = _sample(state_root, plan, ticket, sidecar_path)
             if why:
@@ -485,8 +493,10 @@ def register(sub):
     bc.add_argument("--hitl-hours", dest="hitl_hours", type=float, required=True,
                     help="human attention the build actually took (0 under bmad-build-auto)")
     bc.add_argument("--test-run", dest="test_run", action="append", default=[],
-                    metavar="CMD=EXIT", help="one executed verification command and its "
-                                             "exit code; repeatable")
+                    metavar="CMD=EXIT[:EXPECTED]",
+                    help="one executed verification command and its exit code, with the exit "
+                         "its Verification row expects (a number or 'nonzero') when that is "
+                         "not 0; repeatable")
     typed = "thousands of tokens over this build; codex and copilot only (metrics-contract.md §3)"
     bc.add_argument("--tokens-input", dest="tokens_input", type=float, default=None, help=typed)
     bc.add_argument("--tokens-output", dest="tokens_output", type=float, default=None, help=typed)

@@ -77,7 +77,7 @@ uv run {project-root}/_bmad/l3io-pm/scripts/pm_status/__main__.py build-close --
 - `<runtime>`: `claude`, `codex`, `copilot` or `other`, for the harness running you. Under Claude never type token counts: the command reads them from this session's transcript. Under Codex append `--model <model> --tokens-input K --tokens-output K --tokens-cache-read K`, and under Copilot `--tokens-input K --tokens-output K`, in thousands of tokens over this build, read from the runtime's own usage records; they are required there, and never guessed.
 - `<man_hours>`: the counterfactual, not the wall-clock. How long a developer would have taken to do this work by hand, assessed from the diff, the tests and the scope you delivered (l3io's HARD RULE on estimates and actuals). Never 0.
 - `<hitl_hours>`: the human attention this build actually took: the time the user spent answering, reviewing and approving.
-- `--test-run`: one per command you ran from the plan's `## Verification`, with its exit code. Repeat the flag for each command, and drop it when you ran none.
+- `--test-run`: one per command you ran from the plan's `## Verification`, with its exit code. Where that row expects the command to fail (a negative check of an `IF … THEN` requirement), append the exit it expects after a colon, `=<exit code>:<expected>`, as a number or `nonzero`. Repeat the flag for each command, and drop it when you ran none.
 - With no plan file, drop `--plan-file {plan_file}`.
 
 The command records the ticket's actuals and commits only l3io's own files. Never run v7's `mark` verb for it: the plan's status is the build's to write. If the command fails, report its message in one line and exit as you would have."""
@@ -113,7 +113,7 @@ uv run {project-root}/_bmad/l3io-pm/scripts/pm_status/__main__.py build-close --
 - `<runtime>`: `claude`, `codex`, `copilot` or `other`, for the harness running you. Under Claude never type token counts: the command reads them from this session's transcript. Under Codex append `--model <model> --tokens-input K --tokens-output K --tokens-cache-read K`, and under Copilot `--tokens-input K --tokens-output K`, in thousands of tokens over this build, read from the runtime's own usage records; they are required there, and never guessed.
 - `<man_hours>`: the counterfactual, not the wall-clock. How long a developer would have taken to do this work by hand, assessed from the diff, the tests and the scope you delivered (l3io's HARD RULE on estimates and actuals). Never 0 unless nothing was delivered.
 - `hitl_hours` is 0: this run is unattended.
-- `--test-run`: one per command you ran from the plan's `## Verification`, with its exit code. Repeat the flag for each command, and drop it when you ran none.
+- `--test-run`: one per command you ran from the plan's `## Verification`, with its exit code. Where that row expects the command to fail (a negative check of an `IF … THEN` requirement), append the exit it expects after a colon, `=<exit code>:<expected>`, as a number or `nonzero`. Repeat the flag for each command, and drop it when you ran none.
 - With no plan file, drop `--plan-file {plan_file}`.
 
 The command records the ticket's actuals and commits only l3io's own files, so the tree stays clean for the next build. Never run v7's `mark` verb for it: the HALT above has already written the status. If the command fails, report its message in one line and stop."""
