@@ -91,8 +91,9 @@ Skipped: <each skipped ref or epic, with its reason>
 one that ignores it gets each worktree seeded with an untracked copy of the main checkout's
 (`parallel.seeded`), because without one v7 resolves `{project-root}` in the worktree to the
 main checkout and its builds would write there (ADR-0022). Only a `_bmad/` file that is
-neither committed nor ignored forces a serial run in the main checkout, and the user should
-know why.
+neither committed nor ignored forces a serial run in the main checkout — as does a ticket
+store git does not track, since a worktree holds only what the base branch commits — and the
+user should know why.
 
 ### 4a. A program
 

@@ -50,7 +50,9 @@ each `_bmad/` file a build needs is either committed or ignored by git: a commit
 in every worktree, and an ignored one is copied into each new worktree by
 `epic-worktree.py add`, untracked (ADR-0022's 2026-12-16 amendment). A file that is neither
 would make that copy a change in the worktree, which `bmad-build-auto` refuses, so such a
-project runs its epics one at a time, each on its own branch in the main checkout.
+project runs its epics one at a time, each on its own branch in the main checkout. So does a
+project whose ticket store is not committed: a worktree is a checkout of the base branch, and
+an `{output_folder}` git ignores or has never been given holds no tickets there.
 
 Exit 0, or 2 on usage.
 """
@@ -114,6 +116,17 @@ def worktrees_runnable(root: str) -> tuple:
         return True, True, ("_bmad/ is not committed, so each epic's worktree is seeded with "
                             "an untracked copy of the main checkout's (epic-worktree.py add)")
     return True, False, "_bmad/ is committed, so each epic runs in its own git worktree"
+
+
+def store_committed(root: str, container: str) -> tuple:
+    """(committed, why). A worktree holds only what the base branch commits; the container's
+    `tickets/tickets.toml` is the one file every v7 container has, so its absence from git
+    means the worktree would hold no tickets for `bmad-build-auto` to build."""
+    toml = os.path.join(os.path.relpath(container, root), "tickets", "tickets.toml")
+    if not git(root, "ls-files", "--error-unmatch", "--", toml).returncode:
+        return True, ""
+    return False, (f"{toml} is not committed, so an epic's git worktree would hold no "
+                   "tickets; epics run one at a time in the main checkout")
 
 
 def container_kind(status: dict) -> str:
@@ -229,6 +242,10 @@ def main() -> int:
     if kind == "epic":
         only = only or os.path.basename(initiative)
     parallel_ok, seeded, why = worktrees_runnable(root)
+    if parallel_ok:
+        committed, store_why = store_committed(root, initiative)
+        if not committed:
+            parallel_ok, seeded, why = False, False, store_why
     width = args.max_parallel if parallel_ok else 1
     close_commit = os.path.join(HERE, "close-commit.py")
     epic_worktree = os.path.join(HERE, "epic-worktree.py")

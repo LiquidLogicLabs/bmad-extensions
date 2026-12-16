@@ -93,6 +93,7 @@ class Project(unittest.TestCase):
             self.write(f"_bmad-output/shop/tickets/{e['slug']}/{e['slug']}.md",
                        f"---\ntype: epic\n---\n# {e['slug']}\n")
         self.write("_bmad-output/shop/shop.md", "---\ntype: initiative\n---\n# Shop\n")
+        self.write("_bmad-output/shop/tickets/tickets.toml", "next_id = 1\n")
         self.write("_bmad/l3io-pm/scripts/plan-graph.py", PLAN_GRAPH.read_text(encoding="utf-8"))
         self.write("_bmad/scripts/render_skill.py", "# v7's renderer\n")
         self.write("_bmad/method/scripts/tickets.py", "# v7's tickets.py\n")
@@ -425,6 +426,36 @@ class TestSerialWhenBmadIsNeitherCommittedNorIgnored(Project):
                 self.assertIsNone(e["worktree_add"])
                 self.assertEqual(e["branch"], f"l3io/{e['slug']}")
                 self.assertEqual(e["root"], str(self.root))
+
+
+class TestSerialWhenTheStoreIsNotCommitted(Project):
+    """A worktree is a checkout of the base branch: a ticket store git does not track is not
+    in it, so a seeded worktree would hold no tickets. Such a project runs serially."""
+
+    def assert_serial(self, plan):
+        self.assertFalse(plan["parallel"]["worktrees"])
+        self.assertFalse(plan["parallel"]["seeded"])
+        self.assertEqual(plan["parallel"]["max"], 1)
+        self.assertIn("shop/tickets/tickets.toml is not committed", plan["parallel"]["reason"])
+        for e in (e for w in plan["waves"] for e in w["epics"]):
+            self.assertIsNone(e["worktree"])
+            self.assertIsNone(e["worktree_add"])
+            self.assertEqual(e["root"], str(self.root))
+
+    def test_untracked_store(self):
+        self.git("rm", "-q", "-r", "--cached", "_bmad-output")
+        self.git("commit", "-q", "-m", "untrack the store")
+        self.assert_serial(self.plan())
+
+    def test_ignored_store(self):
+        self.git("rm", "-q", "-r", "--cached", "_bmad-output")
+        self.write(".gitignore", "/_bmad-output/\n")
+        self.git("add", ".gitignore")
+        self.git("commit", "-q", "-m", "ignore the store")
+        self.assert_serial(self.plan())
+
+    def test_committed_store_keeps_worktrees(self):
+        self.assertTrue(self.plan()["parallel"]["worktrees"])
 
 
 class CloseCommit(Project):

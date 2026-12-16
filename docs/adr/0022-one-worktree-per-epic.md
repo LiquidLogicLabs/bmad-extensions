@@ -105,5 +105,9 @@ serial for that wave.
 
 **Consequences.** `max_parallel_subagents` now applies to every git project whose `_bmad/` is
 committed or ignored, which is every project that passes step 02's clean-tree check. The
-render cache is not copied: it is per checkout and v7 rebuilds it. The CLAUDE.md
+render cache is not copied: it is per checkout and v7 rebuilds it. The copy is `_bmad/` only, never
+`{output_folder}`: a worktree's tickets are the ones its base branch commits, so a project
+whose container `tickets/tickets.toml` git does not track (an ignored or never-added output
+folder) runs serially too, and `parallel.reason` names the file (`dispatch-plan.py`
+`store_committed`). The CLAUDE.md
 "Parallelism" paragraph and the Repository Purpose summary of this ADR describe the new rule.
