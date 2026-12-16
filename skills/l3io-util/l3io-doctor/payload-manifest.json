@@ -20,7 +20,7 @@
     "scripts/audit-tree.py": "0e84afee5526d7e6812933332ebc6937ff696282ea200c22666c55ef73b06d73",
     "scripts/bmad-deps.py": "01ae139485b99c2cf44e4baf296a2409db71bafe1f0aa96377cebc976af8d8a9",
     "scripts/clean-payload.py": "77ff1691971189509df792697e65d857aecbe397b04c0f77078e30886b501594",
-    "scripts/migrate-engine.py": "960335ae9e8918ce931fc27bf2fdddc334c533b15fc45f105e04d0611b94a4ec",
+    "scripts/migrate-engine.py": "cbae361b3248c39608643bde60353dc05f455a4763cf59d4f8701e9dc83f41f0",
     "scripts/pm_status/__init__.py": "c1160cd0055d5c468314ca906ce876d219bfbbac05835ed9ec2dba5ccb2c8ac8",
     "scripts/pm_status/__main__.py": "76dd35cc45201cb3ccb4f00998d557b22c80a0e9579246bf75e657e5e0a32536",
     "scripts/pm_status/adr/__init__.py": "2629275f52320ce965b61bee43ed9a1442c946736992eec6f1d6e124b6f70a37",

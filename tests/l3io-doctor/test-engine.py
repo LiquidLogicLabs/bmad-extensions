@@ -343,6 +343,30 @@ class TestShardedMigration(Project):
         lanes = self.sidecar(self.ini, "tickets", "l3io.toml")
         self.assertEqual(lanes["epic"]["epic-authentication"]["lane"], 2)
 
+    def set_source_lane(self, text):
+        path = os.path.join(self.art, "state", "active", "epic-001", "epic.yaml")
+        with open(path, encoding="utf-8") as fh:
+            body = fh.read()
+        write(path, body.replace("lane: 2\n", f"lane: {text}\n"))
+
+    def test_a_lane_3x_stored_as_a_string_lands_as_a_number(self):
+        """3.x's only lane writer, `set-field --field lane`, stored the digits as a YAML
+        string (`lane: '2'`), and 4.x's lane readers refuse anything but a whole number."""
+        self.make("sharded")
+        self.set_source_lane("'2'")
+        code, out, err = self.run_engine("--apply")
+        self.assertEqual(code, 0, out + err)
+        lanes = self.sidecar(self.ini, "tickets", "l3io.toml")
+        self.assertEqual(lanes["epic"]["epic-authentication"]["lane"], 2)
+
+    def test_a_lane_that_is_not_a_lane_number_refuses(self):
+        self.make("sharded")
+        self.set_source_lane("backend")
+        code, out, err = self.run_engine("--apply")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("lane", out + err)
+        self.assertFalse(os.path.exists(os.path.join(self.ini, "tickets", "l3io.toml")))
+
     def test_no_v7_file_is_written(self):
         """ADR-0015: tickets.toml, leaves, plans and container files are v7's."""
         self.make("sharded")

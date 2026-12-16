@@ -71,6 +71,7 @@ _split = _load("read_split", "read-split.py")
 sys.path.insert(0, _HERE)
 from pm_status import nodes, sidecar
 from pm_status.sidecar.estimate import CLASSES, fingerprint
+from pm_status.sidecar.lanes import LANE_MAX
 
 LAYOUTS = ("sharded", "l3io-flat", "split", "per-epic")
 PROJECT_FILES = ("pm-calibration.yaml", "adr-register.yaml", "reorg-log.yaml",
@@ -349,6 +350,18 @@ def resolve(records: list, tree: dict, ctx: Ctx) -> tuple:
     return resolved, refusals, notes
 
 
+def _lane_number(raw) -> int | None:
+    """A 3.x lane as the whole number 4.x's readers require, or None. 3.x's only lane
+    writer, `set-field --field lane`, checked the digits and stored them as a YAML string
+    (`lane: '2'`); `set-lane` and `plan-graph.py lanes` refuse a TOML string."""
+    if isinstance(raw, bool):
+        return None
+    text = str(raw).strip()
+    if not text.isdigit() or not 1 <= int(text) <= LANE_MAX:
+        return None
+    return int(text)
+
+
 def _name(hit) -> str:
     return f"{hit['epic']}/{hit['id']}" if "id" in hit else hit["slug"]
 
@@ -456,8 +469,14 @@ def build_plan(ctx: Ctx) -> dict:
                              f"{e['slug']} is a standalone epic, and lanes partition an "
                              "initiative's epics")
             elif "lane" in ex:
-                put(e["initiative"] / "tickets" / "l3io.toml", ["epic", e["slug"]],
-                    {"lane": ex["lane"]})
+                lane = _lane_number(ex["lane"])
+                if lane is None:
+                    refusals.append(f"epic {rec['key']}: lane {ex['lane']!r} is not a lane "
+                                    f"number (1-{LANE_MAX}); correct it in the 3.x source "
+                                    "and plan again")
+                else:
+                    put(e["initiative"] / "tickets" / "l3io.toml", ["epic", e["slug"]],
+                        {"lane": lane})
         elif rec["kind"] == "sprint":
             ekey, _, skey = rec["key"].partition("-")
             e = resolved.get(ekey)
