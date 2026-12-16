@@ -67,6 +67,15 @@ version note [→ 4.0.0](#-400) has the detail behind every row below.
    a 3.x story maps to no v7 ticket or to two, when v7-era work already set a value, or when a
    story has actuals and no plan; its plan names the fix (`--map`, or v7's `tickets.py mark`).
    The 3.x source is renamed aside as `.legacy` only after every datum verifies.
+   **Stories map by title.** Method's migration records each ticket's `v6_key` from
+   `epics.md`'s heading (`2-1-sales-report` for `### Story 2.1`), which never equals an l3io
+   key (`E002-S01-001`), so in practice a 3.x story finds its ticket by its title, and an epic
+   through its stories. If your 3.x story titles drifted from `epics.md`'s, those stories match
+   no ticket and the plan refuses them: write the mapping to a JSON file
+   (`{"E002-S01-001": "epic-<slug>/<id>", "E002": "epic-<slug>"}`) and plan again with
+   `--map <file>`. 3.x lanes are carried as they are; if they run above
+   `modules.l3io-pm.lane_count` (lanes are off when it is unset or 1), the plan's notes say so,
+   and raising `lane_count` (`bmad setup l3io-pm` asks for it) is yours to do.
 5. **Run `/l3io-doctor wire`**, which attaches l3io's hooks to Sofia, `bmad-build`,
    `bmad-build-auto`, `bmad-retrospective`, `bmad-review`, `bmad-code-review`,
    `bmad-facilitate` and Winston (`bmad-agent-architect`). **If you set up `l3io-arch` or `l3io-sec` after wiring, run
@@ -164,6 +173,15 @@ version note [→ 4.0.0](#-400) has the detail behind every row below.
   `bmad-build` and `bmad-build-auto` run, but a sample needs an estimate recorded before the
   build and a plan reading `built` afterwards. A ticket built without an estimate gets actuals
   and teaches the estimator nothing — estimate through Sofia (or `/l3io-plan estimate`) first.
+- **Cold-start token estimates are about 26× larger.** The `tokens_k` bands are now sized for
+  `bmad-build-auto` invoked `thorough`, the only way `/l3io-execute` builds: a cold-start
+  `simple` ticket reads about 2.3M tokens, against 88k before. They rest on four measured
+  tickets, so the `scope` ratio replaces them after three samples on your project.
+- **A Verification row that must fail is recorded as passing when it fails.** v7.2.1 writes
+  each `IF … THEN` requirement as a row whose command must exit non-zero. The build's hook
+  records it as `build-close --test-run 'CMD=EXIT:EXPECTED'` (or `add-test-run
+  --expected-exit`), with EXPECTED a number or `nonzero`, and `tests_passing` compares each
+  run with the exit it expects.
 - **There are no sprints.** An epic's estimate is its tickets plus the epic-closure and
   orchestration bands. A 3.x project's sprint numbers survive only as history in the epic's
   `l3io.toml`.
