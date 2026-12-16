@@ -831,6 +831,91 @@ class TestReportV7(Project):
 
 
 
+FIXTURES = os.path.join(os.path.dirname(RECORDED_SHOP))
+
+# A stand-in for v7's tickets.py: `status <folder>` prints the status v7.2.1's own tickets.py
+# printed for the folder of that name (tests/l3io-plan/fixtures/record-v7-containers.sh).
+FAKE_TICKETS_PY = """\
+import os, sys
+names = {"program-suite": "program", "initiative-core": "core",
+         "initiative-edge": "edge", "epic-solo": "solo"}
+folder = os.path.basename(sys.argv[sys.argv.index("status") + 1].rstrip("/"))
+with open(os.path.join(FIXTURES, "v7-status-" + names[folder] + ".json"),
+          encoding="utf-8") as fh:
+    sys.stdout.write(fh.read())
+""".replace("FIXTURES", repr(FIXTURES))
+
+
+class TestReportV721Containers(Project):
+    """D2: `report` over v7.2.1's program (its initiatives nested in its `tickets/` folder,
+    rolled up) and a standalone top-level epic (one epic, its own `tickets/` folder)."""
+
+    def setUp(self):
+        super().setUp()
+        write(os.path.join(self.root, "_bmad", "method", "scripts", "tickets.py"),
+              FAKE_TICKETS_PY)
+        self.prog = os.path.join(self.out, "program-suite")
+        write(os.path.join(self.prog, "program-suite.md"), "---\ntype: program\n---\n")
+        for ini, epic in (("initiative-core", "epic-auth"), ("initiative-edge", "epic-cdn")):
+            write(os.path.join(self.prog, "tickets", ini, f"{ini}.md"),
+                  "---\ntype: initiative\n---\n")
+            write(os.path.join(self.prog, "tickets", ini, "tickets", epic, f"{epic}.md"),
+                  "---\ntype: epic\n---\n")
+        self.auth = os.path.join(self.prog, "tickets", "initiative-core", "tickets",
+                                 "epic-auth", "tickets")
+        write(os.path.join(self.auth, "l3io.toml"),
+              "[epic.estimate]\nman_hours = 5.0\n")
+        write(os.path.join(self.auth, "story-login-plan.md"),
+              "---\ntitle: 'Login'\nticket: '1'\nstatus: 'built'\n---\n")
+        self.run_cli("set-actual", "--project-root", self.root, "--plan-file",
+                     os.path.join(self.auth, "story-login-plan.md"), "--node", "story",
+                     "--runtime", "claude", "--model", MODEL, "--elapsed-hours", "1",
+                     "--man-hours", "3", "--hitl-hours", "0.5", "--tokens-input", "1",
+                     "--tokens-output", "1", "--tokens-cache-write", "0",
+                     "--tokens-cache-read", "0")
+        self.solo = os.path.join(self.out, "epic-solo")
+        write(os.path.join(self.solo, "epic-solo.md"),
+              "---\ntype: epic\nstatus: in-progress\n---\n")
+        write(os.path.join(self.solo, "tickets", "l3io.toml"),
+              "[entry.1]\nclass = \"simple\"\n\n[entry.1.estimate]\nman_hours = 2.0\n\n"
+              "[epic.estimate]\nman_hours = 7.0\n")
+
+    def report(self, folder, *extra):
+        return self.run_cli("report", "--project-root", self.root, "--initiative-dir", folder,
+                            *extra)
+
+    def test_standalone_epic_is_reported_as_one_epic(self):
+        before = self.tree()
+        model = json.loads(self.report(self.solo, "--format", "json").stdout)
+        self.assertEqual(model["scope"], "epic")
+        (epic,) = model["epics"]
+        self.assertEqual((epic["slug"], epic["status"], epic["lane"]),
+                         ("epic-solo", "in-progress", None))
+        self.assertEqual(epic["estimate"]["man_hours"], 7.0)
+        self.assertEqual([t["ref"] for t in epic["tickets"]], ["1", "2"])
+        self.assertEqual(epic["tickets"][0]["estimate"]["man_hours"], 2.0)
+        self.assertIn("EPIC epic-solo", self.report(self.solo).stdout)
+        self.assertEqual(self.tree(), before, "report wrote into the project")
+
+    def test_program_rolls_up_its_initiatives(self):
+        before = self.tree()
+        model = json.loads(self.report(self.prog, "--format", "json").stdout)
+        self.assertEqual(model["scope"], "program")
+        self.assertEqual([c["initiative"] for c in model["initiatives"]],
+                         ["initiative-core", "initiative-edge"])
+        core = model["initiatives"][0]
+        self.assertEqual(core["epics"][0]["estimate"]["man_hours"], 5.0)
+        self.assertEqual(core["epics"][0]["tickets"][0]["actual"]["man_hours"], 3.0)
+        self.assertEqual(model["actual_total"]["man_hours"], 3.0)
+        self.assertEqual(model["totals"]["tickets"], {"planned": 2})
+        tree = self.report(self.prog).stdout
+        self.assertIn("PROGRAM program-suite", tree)
+        self.assertIn("INITIATIVE initiative-edge", tree)
+        md = self.report(self.prog, "--format", "md").stdout
+        self.assertIn("| initiative-core | epic-auth |", md)
+        self.assertEqual(self.tree(), before, "report wrote into the project")
+
+
 # --------------------------------------------------------------------------- #
 # Epic closure on bmad-retrospective (Task 4.6)
 # --------------------------------------------------------------------------- #

@@ -449,9 +449,33 @@ never reads one.
 | File | Holds | Written by |
 |---|---|---|
 | `<initiative>/tickets/l3io.toml` | `[epic.<slug>]` with `lane` (1..`lane_count`) | `set-lane` |
-| `<initiative>/tickets/epic-<slug>/tickets/l3io.toml` | `[entry.<id>]` with `class`, `fingerprint`, `estimated_at` and `estimate` (the five metrics, canonical order); `[epic]` with `estimate`, `actual`, `closure`, `closure_runs`, `retro_verdict`, `calibration_sampled_at`, `orchestration` | `estimate-entries`; `set-estimate --ticket-dir DIR --entry ID`; `epic-close` |
+| `<epic>/tickets/l3io.toml`, for `<epic>` = `<initiative>/tickets/epic-<slug>` or a standalone `epic-<slug>` | `[entry.<id>]` with `class`, `fingerprint`, `estimated_at` and `estimate` (the five metrics, canonical order); `[epic]` with `estimate`, `actual`, `closure`, `closure_runs`, `retro_verdict`, `calibration_sampled_at`, `orchestration` | `estimate-entries`; `set-estimate --ticket-dir DIR --entry ID`; `epic-close` |
 | `<…>/tickets/<stem>-plan.l3io.toml`, beside `<stem>-plan.md` | `actual`, `fix_iterations`, `completion_evidence.test_runs` / `tests_passing`, `dispatch`, `calibration_sampled_at` | `build-close`; `set-actual`, `add-test-run` with `--plan-file PATH` |
 | `{state_root}` = `<main checkout>/<core.output_folder>/l3io/` | `events.jsonl`, `pm-calibration.yaml`, `adr-register.yaml`, `.notices.yaml`, `.inflight/` | every verb with `--project-root P` |
+
+**Where the containers sit (v7.2.1).** `{output_folder}` holds three kinds of top-level
+container, each a `<type>-<slug>/` folder with its own `<type>-<slug>.md` and its breakdown in
+`tickets/` — exactly the folders `tickets.py`'s `top_level_containers` lists:
+
+```
+{output_folder}/
+  initiative-<slug>/tickets/{tickets.toml, l3io.toml, epic-<slug>/tickets/{tickets.toml, l3io.toml, …}}
+  program-<slug>/tickets/{tickets.toml, initiative-<slug>/tickets/…}   # [[initiative]] only
+  epic-<slug>/tickets/{tickets.toml, l3io.toml, <leaf>.md, <stem>-plan.md, <stem>-plan.l3io.toml}
+```
+
+- **An initiative** holds epics. Its `tickets/l3io.toml` carries the lanes; each epic's holds
+  the estimates. `core.active_initiative` may name one nested in a program
+  (`program-<slug>/tickets/initiative-<slug>`).
+- **A program** holds initiatives, nested in its own `tickets/` folder (a parent initiative —
+  `type: initiative` with `[[initiative]]` — holds them the same way, or, in the layout that
+  predates v7.2.1, as its siblings). Its `tickets.toml` lists `[[initiative]]` with their
+  `after`, and refuses `[[epic]]` and `[[entry]]`. l3io keeps **no** sidecar for a program:
+  its children's own files hold everything, and `report` rolls them up.
+- **A standalone epic** is an epic with no initiative: its `tickets/` folder holds its entries,
+  leaves and plans directly, and its `l3io.toml` is an epic's (`[entry.<id>]`, `[epic]`). It
+  has no lane — lanes partition an initiative's epics — and its waves are one wave, itself.
+  `tickets.py status` prints its `tickets` and no `epics` (`container_type` = `epic`).
 
 **The state root is the main checkout's from any worktree.** The main checkout is the
 directory holding `git rev-parse --path-format=absolute --git-common-dir`, which every linked
@@ -533,8 +557,8 @@ and its events are written at the next close.
 hook and two menu items, `l3io-waves` and `l3io-lanes`. After every board operation the hook
 runs `sidecar-reconcile` when the operation was a `tickets.py move`, then pipes Sofia's own
 `tickets.py status` into `{project-root}/_bmad/l3io-pm/scripts/plan-graph.py` (declared by
-`l3io-plan`): `waves` orders the initiative's epics, or a parent initiative's initiatives,
-over the `[[epic]] after` declarations, the entries' cross-epic `after` and each epic file's
+`l3io-plan`): `waves` orders the initiative's epics, or a program's or parent initiative's
+initiatives (a standalone epic is a single wave), over the `[[epic]] after` declarations, the entries' cross-epic `after` and each epic file's
 own `after`, keeping every `needs` reason, and names in `gates` the epics whose **closure** a
 later wave waits on — an `after` that names an epic, or sits in an epic file, waits for
 `done`, where one naming a ticket is met once that ticket is built. `lanes` reads the
@@ -547,7 +571,9 @@ committed as `chore(l3io): lane <SLUG>`. One epic is one lane; a ticket never ca
 **`report --project-root P --initiative-dir D`** is the progress view over this layout:
 `tickets.py status` (or `--status-json F`) for states, plus each epic's lane, estimates and
 ticket actuals from the sidecars, joined through each plan's `ticket:` frontmatter as
-`tickets.py` joins it. A build bracket still open in `.inflight/` past `--stall-minutes` is
+`tickets.py` joins it. `D` may be an initiative, a standalone epic (reported as its one epic)
+or a program or parent initiative, whose report is the roll-up of each child initiative's,
+with `tickets.py status` run on each child. A build bracket still open in `.inflight/` past `--stall-minutes` is
 reported as a stalled build: until `build-close` runs, the spool is the only place it exists.
 It writes nothing unless `--out` is given.
 

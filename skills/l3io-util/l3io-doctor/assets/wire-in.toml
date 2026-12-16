@@ -141,7 +141,7 @@ l3io (l3io-pm) estimates the entries this slice planned. For each epic whose ent
 uv run {project-root}/_bmad/l3io-pm/scripts/pm_status/__main__.py estimate-entries --project-root {project-root} --ticket-dir <epic folder>
 ```
 
-- `<epic folder>`: the epic's folder, `<initiative>/tickets/epic-<slug>`.
+- `<epic folder>`: the epic's folder, `<initiative>/tickets/epic-<slug>`, or a standalone `epic-<slug>` directly under the output folder.
 - If it exits 2 naming entries that need a class, judge each from its title, description and verification as `simple`, `standard` or `complex`, then run it again with one `--class <id>=<class>` per entry it named. The class is your only judgement; the command does the arithmetic. Never write an estimate into a ticket.
 - It writes only l3io's own `l3io.toml` beside `tickets.toml`, and commits that one file. It changes no ticket, so it needs no `write`, `mark` or publish.
 - Report one short line per JSON line it prints. If it fails for another reason, say so in one line and carry on.
@@ -241,7 +241,7 @@ l3io readiness (l3io-pm): every entry in the epic's `tickets.toml` has an l3io e
 uv run {project-root}/_bmad/l3io-pm/scripts/pm_status/__main__.py estimate-entries --project-root {project-root} --ticket-dir <epic folder> --check
 ```
 
-- `<epic folder>`: the epic's folder, `<initiative>/tickets/epic-<slug>`.
+- `<epic folder>`: the epic's folder, `<initiative>/tickets/epic-<slug>`, or a standalone `epic-<slug>` directly under the output folder.
 - Exit 0: every entry is estimated, by l3io or by hand. Exit 1: each line it printed names an entry with no estimate, and is a finding. The fix is the `l3io-estimate` menu item, never an estimate written into a ticket.
 - The command only reads."""
 
@@ -275,18 +275,18 @@ l3io (l3io-pm) shows the initiative's waves after this board operation, and its 
 uv run {project-root}/_bmad/l3io-pm/scripts/pm_status/__main__.py sidecar-reconcile --project-root {project-root} --initiative-dir <initiative folder> --moved-json '<the move's JSON output>'
 ```
 
-- `<initiative folder>`: the initiative holding the moved entry. Run it once per move. It writes and commits only l3io's own files.
+- `<initiative folder>`: the initiative holding the moved entry, or the standalone epic when the entry left one. Run it once per move. It writes and commits only l3io's own files.
 
-Then the waves, the order the initiative's epics (or a parent initiative's initiatives) may run in:
+Then the waves, the order the initiative's epics (or a program's or parent initiative's initiatives) may run in; a standalone epic is one wave of its own:
 
 ```bash
 <status command> | uv run {project-root}/_bmad/l3io-pm/scripts/plan-graph.py waves --status-json -
 ```
 
-- `<status command>`: the `tickets.py status <folder>` command you run for the board, on the initiative or parent initiative this operation touched.
+- `<status command>`: the `tickets.py status <folder>` command you run for the board, on the program, initiative, parent initiative or standalone epic this operation touched.
 - Show one line per wave: its number, its members, `parallel` when it has more than one, and for each entry in its `after` the epic it waits on with its `needs` reason. Name every epic in `gates`: a later wave waits for its closure, so an unattended run stops there for the user.
 
-Then the lanes, on an initiative only:
+Then the lanes, on an initiative only (for a program, once per initiative it holds; never for a standalone epic, which is one lane's whole work):
 
 ```bash
 <status command> | uv run {project-root}/_bmad/l3io-pm/scripts/plan-graph.py lanes --status-json - --lanes-toml <initiative folder>/tickets/l3io.toml

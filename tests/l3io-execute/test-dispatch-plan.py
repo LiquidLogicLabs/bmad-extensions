@@ -39,6 +39,10 @@ STEPS = _REPO / "skills" / "_shared" / "steps" / "execute"
 WIRE_IN = _REPO / "skills" / "l3io-util" / "l3io-doctor" / "assets" / "wire-in.toml"
 SHOP = _REPO / "tests" / "l3io-plan" / "fixtures" / "v7-status-shop.json"
 PORTFOLIO = _REPO / "tests" / "l3io-plan" / "fixtures" / "v7-status-portfolio.json"
+# v7.2.1's other two containers (fixtures/record-v7-containers.sh): a program holding two
+# initiatives in its `tickets/` folder, and a standalone top-level epic.
+PROGRAM = _REPO / "tests" / "l3io-plan" / "fixtures" / "v7-status-program.json"
+SOLO = _REPO / "tests" / "l3io-plan" / "fixtures" / "v7-status-solo.json"
 
 # The plan's step table, and nothing else (Task 4.7 Interfaces).
 STEP_KINDS = {"sync", "checkpoint-plan", "build", "checkpoint-done", "close-epic",
@@ -76,7 +80,8 @@ class Project(unittest.TestCase):
     """A git project holding the shop initiative's folders, v7's store config when a test
     plants one, and l3io-pm's installed plan-graph.py."""
 
-    commit_bmad = True
+    # "commit": git tracks _bmad/; "ignore": .gitignore ignores it; "untracked": neither.
+    bmad = "commit"
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="test-dispatch-plan-")).resolve()
@@ -91,11 +96,12 @@ class Project(unittest.TestCase):
         self.write("_bmad/l3io-pm/scripts/plan-graph.py", PLAN_GRAPH.read_text(encoding="utf-8"))
         self.write("_bmad/scripts/render_skill.py", "# v7's renderer\n")
         self.write("_bmad/method/scripts/tickets.py", "# v7's tickets.py\n")
+        self.write("_bmad/method/scripts/frontmatter.py", "# the frontmatter.py it imports\n")
         self.write("_bmad/l3io-pm/scripts/pm_status/__main__.py", "# l3io's pm_status\n")
-        if not self.commit_bmad:
+        if self.bmad == "ignore":
             self.write(".gitignore", "/_bmad/*\n!/_bmad/custom/\n")
         self.git("init", "-q", "-b", "main")
-        self.git("add", "-A")
+        self.git("add", "-A", "--", ".", *([":(exclude)_bmad"] if self.bmad == "untracked" else []))
         self.git("commit", "-q", "-m", "fixture")
         self.status = status
 
@@ -112,7 +118,8 @@ class Project(unittest.TestCase):
         return r.stdout
 
     def store(self, name):
-        self.write("_bmad/custom/ticketing-store-config.toml", f'[tickets]\nstore = "{name}"\n')
+        """The store is what `tickets.py status` prints, never a file read here."""
+        self.status["store"] = name
 
     def plan(self, *extra, status=None, expect=0, scope=None):
         sj = self.tmp / "status.json"
@@ -128,8 +135,8 @@ class Project(unittest.TestCase):
 class TestStore(Project):
 
     def test_tracker_store_never_calls_mark(self):
-        """Review Focus 4: on a tracker, `mark` raises StoreRefusal (tickets.py:1288) and an
-        unsynced `next` refuses too (:1002)."""
+        """Review Focus 4: on a tracker, `mark` raises StoreRefusal (`cmd_mark`) and an
+        unsynced `next` refuses too."""
         self.store("github")
         plan = self.plan()
         self.assertEqual(plan["store"], "github")
@@ -168,27 +175,20 @@ class TestStore(Project):
         for n in NEXT_RE.findall(json.dumps(plan)):
             self.assertNotIn("--synced", n)
 
-    def test_store_rule_matches_tickets_py(self):
-        """`store_name()` at the pin (tickets.py:780-793): the `[tickets] store` of
-        `_bmad/custom/ticketing-store-config.toml`, `repo` when the file, the table or the key
-        is absent, or the value is not a non-empty string."""
-        cases = [
-            (None, "repo"),
-            ('[tickets]\nstore = "jira"\n', "jira"),
-            ('[tickets]\nstore = ""\n', "repo"),
-            ("[tickets]\nstore = 3\n", "repo"),
-            ('tickets = "github"\n', "repo"),
-            ('[other]\nstore = "linear"\n', "repo"),
-            ('[tickets]\nfields = {}\n', "repo"),
-        ]
-        cfg = self.root / "_bmad" / "custom" / "ticketing-store-config.toml"
-        for text, want in cases:
-            with self.subTest(text=text):
-                if text is None:
-                    cfg.unlink(missing_ok=True)
+    def test_store_is_the_one_tickets_py_status_names(self):
+        """v7.2.1 stacks `ticketing-store-config.toml` across a polyrepo workspace root and the
+        repo (`store_config`), so the repo's own file is not the answer: the `store` key of
+        `tickets.py status` is. A repo file saying otherwise is not read."""
+        self.write("_bmad/custom/ticketing-store-config.toml", '[tickets]\nstore = "repo"\n')
+        for printed, want in (("github", "github"), ("repo", "repo"), ("", "repo"),
+                              (None, "repo"), (3, "repo")):
+            with self.subTest(printed=printed):
+                status = copy.deepcopy(self.status)
+                if printed is None:
+                    status.pop("store", None)
                 else:
-                    self.write("_bmad/custom/ticketing-store-config.toml", text)
-                self.assertEqual(self.plan()["store"], want)
+                    status["store"] = printed
+                self.assertEqual(self.plan(status=status)["store"], want)
 
 
 class TestNoReviewPhase(Project):
@@ -197,7 +197,7 @@ class TestNoReviewPhase(Project):
         """ADR-0017: review is bmad-build-auto's own, run `thorough`; the run adds no phase."""
         self.store("github")
         tracker = self.plan(status=self.with_checkpoints())
-        self.write("_bmad/custom/ticketing-store-config.toml", '[tickets]\nstore = "repo"\n')
+        self.store("repo")
         repo = self.plan(status=self.with_checkpoints())
         kinds = {s["kind"] for p in (tracker, repo) for s in steps_of(p)}
         self.assertEqual(kinds, STEP_KINDS)
@@ -289,9 +289,67 @@ class TestCheckpointsAndGates(Project):
         plan = self.plan(scope=["--epic", str(epic)])
         self.assertEqual([e["slug"] for w in plan["waves"] for e in w["epics"]], ["epic-docs"])
 
-    def test_parent_initiative_is_refused(self):
-        r = self.plan(status=json.loads(PORTFOLIO.read_text(encoding="utf-8")), expect=2)
-        self.assertIn("parent initiative", r.stderr)
+    def test_parent_initiative_plans_its_initiatives_in_order(self):
+        plan = self.plan(status=json.loads(PORTFOLIO.read_text(encoding="utf-8")))
+        self.assertEqual(plan["scope"], "program")
+        self.assertEqual(plan["initiatives"][0]["slug"], "shop")
+        self.assertNotIn("waves", plan)
+
+
+class TestV721Containers(Project):
+    """D2: a program runs its initiatives in their order, and a standalone top-level epic --
+    whose status has `tickets` and no `epics` -- runs as one epic, closed in its own folder."""
+
+    def solo(self):
+        status = json.loads(SOLO.read_text(encoding="utf-8"))
+        self.write("_bmad-output/epic-solo/epic-solo.md", "---\ntype: epic\n---\n# Solo\n")
+        return status, self.root / "_bmad-output" / "epic-solo"
+
+    def test_standalone_epic_as_the_container(self):
+        status, epic = self.solo()
+        for flag in ("--initiative", "--epic"):
+            with self.subTest(flag=flag):
+                plan = self.plan(status=status, scope=[flag, str(epic)])
+                self.assertEqual(plan["scope"], "epic")
+                self.assertEqual(plan["initiative"], str(epic),
+                                 "two levels up from a standalone epic is no initiative")
+                (only,) = [e for w in plan["waves"] for e in w["epics"]]
+                self.assertEqual(only["slug"], "epic-solo")
+                self.assertEqual([t["ref"] for t in only["tickets"]], ["1", "2"])
+                at = Path(only["root"])
+                self.assertEqual(only["folder"], str(at / "_bmad-output" / "epic-solo"),
+                                 "a standalone epic is its own folder, not <it>/tickets/<it>")
+                build = only["tickets"][0]["steps"][-1]["invocation"]
+                self.assertTrue(build.endswith(f"1 {at / '_bmad-output' / 'epic-solo'}"), build)
+                close = only["close"][0]
+                self.assertEqual(close["retro_file"],
+                                 str(at / "_bmad-output" / "epic-solo"
+                                     / "epic-solo-retrospective.md"))
+                marks = [s["command"] for s in only["close"] if s["kind"] == "status-done"]
+                self.assertTrue(marks and all(m.endswith(" done") for m in marks))
+                self.assertEqual(plan["gates"], [])
+
+    def test_program_runs_its_initiatives_in_wave_order(self):
+        prog = self.root / "_bmad-output" / "program-suite"
+        for ini in ("initiative-core", "initiative-edge"):
+            self.write(f"_bmad-output/program-suite/tickets/{ini}/{ini}.md",
+                       "---\ntype: initiative\n---\n")
+        plan = self.plan(status=json.loads(PROGRAM.read_text(encoding="utf-8")),
+                         scope=["--initiative", str(prog)])
+        self.assertEqual(plan["scope"], "program")
+        self.assertEqual([(c["slug"], c["wave"], c["pause_after"]) for c in plan["initiatives"]],
+                         [("initiative-core", 1, True), ("initiative-edge", 2, False)])
+        self.assertEqual(plan["initiatives"][0]["folder"],
+                         str(prog / "tickets" / "initiative-core"),
+                         "a program's initiatives are nested in its tickets/ folder")
+        self.assertEqual(plan["gates"], ["initiative-core"])
+
+    def test_epic_flag_on_a_program_is_refused(self):
+        prog = self.root / "_bmad-output" / "program-suite"
+        prog.mkdir(parents=True)
+        r = self.plan(status=json.loads(PROGRAM.read_text(encoding="utf-8")),
+                      scope=["--epic", str(prog)], expect=2)
+        self.assertIn("program", r.stderr)
 
 
 class TestWorktrees(Project):
@@ -313,22 +371,58 @@ class TestWorktrees(Project):
                             self.assertIn(e["worktree"], s["invocation"])
         self.assertEqual(len(roots), 5)
 
+    def test_frontmatter_py_is_a_build_need(self):
+        """v7.2.1's tickets.py imports frontmatter.py from beside itself."""
+        self.git("rm", "-q", "--cached", "_bmad/method/scripts/frontmatter.py")
+        (self.root / "_bmad" / "method" / "scripts" / "frontmatter.py").unlink()
+        self.git("commit", "-q", "-m", "drop frontmatter.py")
+        plan = self.plan()
+        self.assertFalse(plan["parallel"]["worktrees"])
+        self.assertIn("frontmatter.py", plan["parallel"]["reason"])
 
-class TestSerialWhenBmadIsNotCommitted(Project):
-    """Task 4.7 Step 1, measured: a worktree of a project that does not commit `_bmad/` has
-    no `_bmad/scripts/render_skill.py`, so `bmad-build-auto` cannot start in it."""
 
-    commit_bmad = False
+class TestSeededWhenBmadIsIgnored(Project):
+    """ADR-0022's 2026-12-16 amendment: a project that ignores `_bmad/` still gets a worktree
+    per epic, each seeded with an untracked copy of the main checkout's `_bmad/`."""
+
+    bmad = "ignore"
+
+    def test_worktrees_seeded_from_the_main_checkout(self):
+        plan = self.plan()
+        self.assertTrue(plan["parallel"]["worktrees"])
+        self.assertTrue(plan["parallel"]["seeded"])
+        self.assertEqual(plan["parallel"]["max"], 4)
+        for e in (e for w in plan["waves"] for e in w["epics"]):
+            self.assertTrue(e["worktree"])
+            self.assertIn("epic-worktree.py add", e["worktree_add"])
+            for flag in (f"--worktree {e['worktree']}", f"--branch l3io/{e['slug']}",
+                         "--base main", f"--project-root {self.root}"):
+                self.assertIn(flag, e["worktree_add"])
+
+    def test_committed_bmad_is_not_seeded(self):
+        self.git("add", "-f", "_bmad")
+        self.git("commit", "-q", "-m", "commit _bmad")
+        plan = self.plan()
+        self.assertEqual((plan["parallel"]["worktrees"], plan["parallel"]["seeded"]),
+                         (True, False))
+
+
+class TestSerialWhenBmadIsNeitherCommittedNorIgnored(Project):
+    """A `_bmad/` file that is neither committed nor ignored would make its copy a change in
+    the worktree, which `bmad-build-auto` refuses: such a project runs serially."""
+
+    bmad = "untracked"
 
     def test_serial_without_worktrees(self):
         plan = self.plan()
         self.assertFalse(plan["parallel"]["worktrees"])
-        self.assertIn("_bmad/", plan["parallel"]["reason"])
+        self.assertIn("neither committed nor ignored", plan["parallel"]["reason"])
         self.assertEqual(plan["parallel"]["max"], 1)
         for w in plan["waves"]:
             self.assertEqual(len(w["epics"]), 1)
             for e in w["epics"]:
                 self.assertIsNone(e["worktree"])
+                self.assertIsNone(e["worktree_add"])
                 self.assertEqual(e["branch"], f"l3io/{e['slug']}")
                 self.assertEqual(e["root"], str(self.root))
 

@@ -298,5 +298,50 @@ class TestV7Lanes(unittest.TestCase):
         self.assertIn("epic", err)
 
 
+class TestV721Containers(unittest.TestCase):
+    """v7.2.1's other two container shapes, recorded by fixtures/record-v7-containers.sh: a
+    program whose initiatives sit in its own `tickets/` folder, and a standalone top-level
+    epic, whose status has `tickets` and no `epics`."""
+
+    def test_waves_on_a_standalone_epic_is_one_wave_with_no_gate(self):
+        code, out, err = run_cli(["waves", "--status-json",
+                                  os.path.join(FIXTURES, "v7-status-solo.json")])
+        self.assertEqual(code, 0, err)
+        r = json.loads(out)
+        self.assertEqual(r["scope"], "epic")
+        self.assertEqual(members(r), [["epic-solo"]])
+        self.assertEqual((r["gates"], r["done"]), ([], []))
+
+    def test_a_finished_standalone_epic_leaves_the_waves(self):
+        s = recorded("solo")
+        for t in s["tickets"]:
+            t["state"] = "done"
+        r = pg.waves(s)
+        self.assertEqual((members(r), r["done"]), ([], ["epic-solo"]))
+
+    def test_waves_on_a_program_orders_its_initiatives_and_gates_them(self):
+        r = pg.waves(recorded("program"))
+        self.assertEqual(r["scope"], "program")
+        self.assertEqual(members(r), [["initiative-core"], ["initiative-edge"]])
+        self.assertEqual(r["gates"], ["initiative-core"])
+        a = edge(r, "initiative-edge", "initiative-core")
+        self.assertEqual(a["needs"], "sign-in for the edge to protect")
+
+    def test_lanes_on_a_standalone_epic_is_empty_not_an_error(self):
+        code, out, err = run_cli(["lanes", "--status-json",
+                                  os.path.join(FIXTURES, "v7-status-solo.json"),
+                                  "--lanes-toml", os.path.join(FIXTURES, "none.toml")])
+        self.assertEqual(code, 0, err)
+        r = json.loads(out)
+        self.assertEqual((r["scope"], r["lanes"]), ("epic", []))
+
+    def test_lanes_on_a_program_names_its_initiatives(self):
+        code, _o, err = run_cli(["lanes", "--status-json",
+                                 os.path.join(FIXTURES, "v7-status-program.json"),
+                                 "--lanes-toml", os.path.join(FIXTURES, "none.toml")])
+        self.assertEqual(code, 2)
+        self.assertIn("each of its initiatives", err)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -372,6 +372,46 @@ class TestShardedMigration(Project):
         self.assertEqual(self.entry_sidecar()["entry"]["1"]["estimate"], {"man_hours": 1})
 
 
+class TestV721Containers(Project):
+    """v7.2.1 places an initiative in a program's `tickets/` folder as well as directly under
+    the output folder, and holds small work as a standalone top-level `epic-*`. A project
+    restructured either way before this migration runs is still found."""
+
+    def test_an_initiative_inside_a_program_is_found(self):
+        self.make("sharded")
+        prog = os.path.join(self.out, "program-suite")
+        write(os.path.join(prog, "program-suite.md"), "---\ntype: program\n---\n# Suite\n")
+        self.ini = os.path.join(prog, "tickets", "initiative-shop")
+        shutil.move(os.path.join(self.out, "initiative-shop"), self.ini)
+        self.epic = os.path.join(self.ini, "tickets", "epic-authentication")
+        code, out, _ = self.run_engine("--detect")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["initiatives"], [self.ini])
+        code, out, err = self.run_engine("--apply")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.entry_sidecar()["entry"]["1"]["migrated_from"], "E001-S01-001")
+        lanes = self.sidecar(self.ini, "tickets", "l3io.toml")
+        self.assertEqual(lanes["epic"]["epic-authentication"]["lane"], 2)
+
+    def test_a_standalone_epic_is_found_and_takes_no_lane(self):
+        self.make("sharded")
+        solo = os.path.join(self.out, "epic-authentication")
+        shutil.move(os.path.join(self.ini, "tickets", "epic-authentication"), solo)
+        shutil.rmtree(os.path.join(self.ini, "tickets", "epic-reporting"))
+        shutil.rmtree(self.ini)
+        self.epic = solo
+        code, out, _ = self.run_engine("--detect")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["initiatives"], [solo])
+        code, out, err = self.run_engine("--apply")
+        self.assertEqual(code, 0, out + err)
+        side = self.entry_sidecar()
+        self.assertEqual(side["entry"]["1"]["migrated_from"], "E001-S01-001")
+        self.assertEqual(side["epic"]["estimate"]["man_hours_high"], 16)
+        self.assertIn("standalone epic", out + err)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "l3io.toml")))
+
+
 class TestMappingGate(Project):
     def test_an_ambiguous_title_refuses_with_a_report(self):
         entries = [(1, "Password login", "done"), (2, "Password login", None),

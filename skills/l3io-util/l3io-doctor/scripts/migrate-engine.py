@@ -173,13 +173,26 @@ def sources(ctx: Ctx) -> dict:
     return found
 
 
+# Where v7.2.1 puts an initiative (`tickets.py` `top_level_containers`, `initiative_folders`):
+# directly under the output folder, nested in a program's `tickets/` folder, or nested in a
+# parent initiative's. A standalone top-level `epic-*` is an epic with no initiative.
+INITIATIVE_GLOBS = ("initiative-*/tickets/tickets.toml",
+                    "program-*/tickets/initiative-*/tickets/tickets.toml",
+                    "initiative-*/tickets/initiative-*/tickets/tickets.toml")
+
+
 def initiatives(ctx: Ctx) -> list:
-    return sorted(p.parent.parent for p in Path(ctx.out).glob("initiative-*/tickets/tickets.toml"))
+    return sorted({p.parent.parent for g in INITIATIVE_GLOBS for p in Path(ctx.out).glob(g)})
+
+
+def standalone_epics(ctx: Ctx) -> list:
+    return sorted(p.parent.parent for p in Path(ctx.out).glob("epic-*/tickets/tickets.toml")
+                  if (p.parent.parent / f"{p.parent.parent.name}.md").is_file())
 
 
 def detect(ctx: Ctx) -> dict:
     found = sources(ctx)
-    inis = initiatives(ctx)
+    inis = initiatives(ctx) + standalone_epics(ctx)
     plan_md = Path(ctx.out) / "migration-v6-v7" / "migration-v6-v7.md"
     method_status = _frontmatter(plan_md).get("status") if plan_md.is_file() else None
     if not found:
@@ -253,29 +266,31 @@ def _toml(path: Path) -> dict:
 def v7_tree(ctx: Ctx) -> dict:
     """Every v7 epic and its tickets, read only: {"epics": [...], "tickets": [...]}."""
     epics, tickets = [], []
-    for ini in initiatives(ctx):
-        for e in _toml(ini / "tickets" / "tickets.toml").get("epic", []):
-            slug = str(e.get("slug", ""))
-            folder = ini / "tickets" / slug
-            title = e.get("title") or _frontmatter(folder / f"{slug}.md").get("title") or slug
-            epics.append({"slug": slug, "title": str(title), "initiative": ini, "folder": folder})
-            tdir = folder / "tickets"
-            leaves, plans = {}, {}
-            for md in sorted(tdir.glob("*.md")) if tdir.is_dir() else []:
-                fm = _frontmatter(md)
-                if fm.get("type") in LEAF_TYPES and fm.get("id") is not None:
-                    leaves[str(fm["id"])] = fm
-                elif "ticket" in fm:
-                    plans.setdefault(str(fm["ticket"]), []).append(md)
-            for en in _toml(tdir / "tickets.toml").get("entry", []):
-                tid = str(en.get("id"))
-                prev = en.get("previous_keys") or []
-                tickets.append({
-                    "epic": slug, "id": tid, "folder": folder, "entry": en,
-                    "title": str(leaves.get(tid, {}).get("title") or en.get("title", "")),
-                    "keys": {str(k) for k in [en.get("v6_key"), *prev] if k},
-                    "plans": plans.get(tid, []),
-                })
+    found = [(ini, e) for ini in initiatives(ctx)
+             for e in _toml(ini / "tickets" / "tickets.toml").get("epic", [])]
+    found += [(None, {"slug": d.name}) for d in standalone_epics(ctx)]
+    for ini, e in found:
+        slug = str(e.get("slug", ""))
+        folder = ini / "tickets" / slug if ini else Path(ctx.out) / slug
+        title = e.get("title") or _frontmatter(folder / f"{slug}.md").get("title") or slug
+        epics.append({"slug": slug, "title": str(title), "initiative": ini, "folder": folder})
+        tdir = folder / "tickets"
+        leaves, plans = {}, {}
+        for md in sorted(tdir.glob("*.md")) if tdir.is_dir() else []:
+            fm = _frontmatter(md)
+            if fm.get("type") in LEAF_TYPES and fm.get("id") is not None:
+                leaves[str(fm["id"])] = fm
+            elif "ticket" in fm:
+                plans.setdefault(str(fm["ticket"]), []).append(md)
+        for en in _toml(tdir / "tickets.toml").get("entry", []):
+            tid = str(en.get("id"))
+            prev = en.get("previous_keys") or []
+            tickets.append({
+                "epic": slug, "id": tid, "folder": folder, "entry": en,
+                "title": str(leaves.get(tid, {}).get("title") or en.get("title", "")),
+                "keys": {str(k) for k in [en.get("v6_key"), *prev] if k},
+                "plans": plans.get(tid, []),
+            })
     return {"epics": epics, "tickets": tickets}
 
 
@@ -436,7 +451,11 @@ def build_plan(ctx: Ctx) -> dict:
             if data:
                 put(e["folder"] / "tickets" / "l3io.toml", ["epic"],
                     {**data, "migrated_from": rec["key"]})
-            if "lane" in ex:
+            if "lane" in ex and e["initiative"] is None:
+                notes.append(f"epic {rec['key']}: lane {ex['lane']} not carried -- "
+                             f"{e['slug']} is a standalone epic, and lanes partition an "
+                             "initiative's epics")
+            elif "lane" in ex:
                 put(e["initiative"] / "tickets" / "l3io.toml", ["epic", e["slug"]],
                     {"lane": ex["lane"]})
         elif rec["kind"] == "sprint":

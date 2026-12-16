@@ -1,6 +1,6 @@
 ---
 name: l3io-execute
-description: Run a BMad v7 initiative or epic unattended — dispatches bmad-build-auto per ticket in wave order, one git worktree per epic where the project allows it, closes each epic with bmad-retrospective, and stops at epic gates for the user. Use when the user wants Sofia's planned tickets built without driving each build by hand.
+description: Run a BMad v7 program, initiative or epic unattended — dispatches bmad-build-auto per ticket in wave order, one git worktree per epic where the project allows it, closes each epic with bmad-retrospective, and stops at epic gates for the user. Use when the user wants Sofia's planned tickets built without driving each build by hand.
 ---
 
 # l3io-execute

@@ -54,12 +54,13 @@ REFINE refines a ticket, REPLAN reshapes the plan, BOARD moves tickets), then st
 | Keyword | Load | Menu | Notes |
 |---|---|---|---|
 | `estimate` | `steps/estimate/step-estimate-entries.md` | registered | estimate a v7 initiative's or epic's entries into l3io's `l3io.toml` sidecars; optional folder |
-| `waves` | `steps/waves/step-waves.md` | registered | a v7 initiative's (or parent initiative's) epics in the order they may run, and the closures that gate them; read-only |
+| `waves` | `steps/waves/step-waves.md` | registered | a v7 initiative's epics (or a program's initiatives) in the order they may run, and the closures that gate them; read-only |
 | `lanes` | `steps/lanes/step-lanes.md` | registered | which lane owns each epic of a v7 initiative when several developers share it; inert unless `lane_count` > 1 |
 
 **Estimate mode** (args start with `estimate`): the argument after `estimate`, when there is
-one, is a BMad v7 initiative or epic folder; none at all means the active initiative, or the
-one Sofia's `l3io-estimate` menu item sent you from. Load:
+one, is a BMad v7 program, initiative or epic folder (a standalone top-level epic included);
+none at all means the active initiative, or the one Sofia's `l3io-estimate` menu item sent you
+from. Load:
 ```
 {skill-root}/steps/estimate/step-estimate-entries.md
 ```
@@ -71,10 +72,10 @@ It writes only l3io's `l3io.toml` sidecars, never a v7 file.
 {skill-root}/steps/waves/step-waves.md
 ```
 
-Orders a BMad v7 initiative's epics, or a parent initiative's initiatives, into waves from
-v7's own `tickets.py status`, keeping each dependency's `needs` reason, and names the epics
-whose closure gates a later wave. It writes nothing. Sofia's `l3io-waves` menu item sends you
-here, and her board shows the same view after every board operation.
+Orders a BMad v7 initiative's epics, or a program's or parent initiative's initiatives, into
+waves (a standalone epic is one wave) from v7's own `tickets.py status`, keeping each
+dependency's `needs` reason, and names the epics whose closure gates a later wave. It writes
+nothing. Sofia's `l3io-waves` menu item sends you here, and her board shows the same view after every board operation.
 
 **Lanes mode** (arg starts with `lanes`):
 

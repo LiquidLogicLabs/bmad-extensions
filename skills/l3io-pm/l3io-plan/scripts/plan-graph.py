@@ -6,7 +6,8 @@
 """plan-graph.py -- the graph questions over a BMad v7 initiative. Read-only.
 
 Two modes read what v7's own `tickets.py status` prints for an initiative (or, for `waves`,
-a parent initiative), from a file or `-` for stdin:
+a program or parent initiative, and a standalone top-level epic), from a file or `-` for
+stdin:
 
     tickets.py status <initiative> | plan-graph.py waves --status-json -
     tickets.py status <initiative> | plan-graph.py lanes --status-json - --lanes-toml T
@@ -140,11 +141,32 @@ def _load_status(path: str):
 
 
 def _status_scope(status) -> str:
-    if isinstance(status, dict) and isinstance(status.get("initiatives"), list):
-        return "parent"
-    if isinstance(status, dict) and isinstance(status.get("epics"), list):
+    """`program`/`parent` (initiatives), `initiative` (epics), `epic` (a standalone top-level
+    epic: v7.2.1 prints its `tickets` and no `epics`, with `container_type` = epic), or ""."""
+    if not isinstance(status, dict):
+        return ""
+    if isinstance(status.get("initiatives"), list):
+        return "program" if status.get("container_type") == "program" else "parent"
+    if isinstance(status.get("epics"), list):
         return "initiative"
+    if status.get("container_type") == "epic" and isinstance(status.get("tickets"), list):
+        return "epic"
     return ""
+
+
+def _epic_waves(status: dict) -> dict:
+    """A standalone epic is one epic: one wave holding it, nothing to wait on, no gate. It
+    leaves the waves, as a `done` epic of an initiative does, once every ticket is finished."""
+    slug = str(status.get("folder") or "")
+    rows = [t for t in status.get("tickets") or [] if isinstance(t, dict)]
+    out = {"scope": "epic", "waves": [], "gates": [], "done": []}
+    if rows and all(str(t.get("state") or "") in _FINISHED for t in rows):
+        out["done"] = [slug]
+    elif slug:
+        out["waves"] = [{"n": 1, "epics": [slug], "parallel": False, "after": []}]
+    if not rows:
+        out["note"] = "the epic lists no tickets, so there are no waves to order"
+    return out
 
 
 def _target_epic(ref, by_id: dict, slugs: set):
@@ -228,7 +250,9 @@ def waves(status: dict) -> dict:
     """
     import networkx as nx
     scope = _status_scope(status)
-    order, state, edges = (_parent_edges(status) if scope == "parent"
+    if scope == "epic":
+        return _epic_waves(status)
+    order, state, edges = (_parent_edges(status) if scope in ("program", "parent")
                            else _initiative_edges(status))
     pos = {k: i for i, k in enumerate(order)}
     live = [k for k in order if state[k] not in _FINISHED]
@@ -348,16 +372,22 @@ def _v7_main(a) -> int:
         return 2
     scope = _status_scope(status)
     if not scope:
-        sys.stderr.write("plan-graph.py: expected `tickets.py status` output for an "
-                         "initiative or a parent initiative (an `epics` or `initiatives` "
-                         "list); an epic folder's status has neither. Run it on the "
-                         "initiative.\n")
+        sys.stderr.write("plan-graph.py: expected `tickets.py status` output for a "
+                         "program, an initiative or a standalone top-level epic (an "
+                         "`initiatives` or `epics` list, or `container_type` epic); an epic "
+                         "inside an initiative has none of them. Run it on the initiative.\n")
         return 2
     if a.mode == "waves":
         return _emit(waves(status), a.pretty)
+    if scope == "epic":
+        # One epic is one lane's whole work: there is nothing to partition or to cross.
+        return _emit({"scope": "epic", "lanes": [], "unassigned": [], "cross_lane_edges": 0,
+                      "crossings": [], "note": "a standalone epic is one lane's whole work; "
+                      "lanes partition an initiative's epics"}, a.pretty)
     if scope != "initiative":
-        sys.stderr.write("plan-graph.py: lanes are on epics, and a parent initiative lists "
-                         "initiatives; run lanes on one of its initiatives.\n")
+        sys.stderr.write("plan-graph.py: lanes are on epics, and a program or parent "
+                         "initiative lists initiatives; run lanes on each of its "
+                         "initiatives.\n")
         return 2
     if not a.lanes_toml:
         sys.stderr.write("plan-graph.py: lanes needs --lanes-toml, the initiative's "

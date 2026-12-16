@@ -84,6 +84,16 @@ def v7_ticket_folders(initiative_dir: str) -> list:
     return out
 
 
+def v7_child_container(parent_dir: str, name: str) -> str:
+    """A program's (or parent initiative's) child initiative, as `tickets.py` finds it
+    (`initiative_folders`): nested in the parent's `tickets/` folder, else -- the layout a
+    parent initiative used before v7.2.1 -- the parent's sibling."""
+    nested = os.path.join(v7_tickets_folder(parent_dir), name)
+    if os.path.isdir(nested):
+        return nested
+    return os.path.join(os.path.dirname(os.path.abspath(parent_dir)), name)
+
+
 def v7_folder_by_name(initiative_dir: str, name: str):
     """A container named in `tickets.py move` output (`from`/`to` are folder NAMES): an epic
     of this initiative, else a sibling initiative or backlog, else an epic of a sibling
