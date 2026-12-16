@@ -1,12 +1,12 @@
 {
-  "version": "3.7.1",
+  "version": "3.7.2",
   "generated_from": "skills/<skill>/",
   "files": {
     "SKILL.md": "451c828639224e5fe29c2bdba1ee627330daa26bd08823d64f2137f514ff254b",
     "assets/adr-template.md": "dfa9baf138b236303512aead42377e880fbdd00641b7cda1d974b47e785103cc",
     "assets/agent-instructions.md": "c0196415c68262db57bee374c88c38276244cc584dee7b4e496e2e2da41d1fb6",
     "assets/module-setup.md": "12ff804b41239654284a978c095470a9cbd1222c041681cdabc35b897d365016",
-    "bmod.toml": "080bfadfd0486e22a0dd07caea913e85ab54256370903e27517f6521d78071a1",
+    "bmod.toml": "00d3be0df9b2f22fc3be6a08cf990cacfbbe638332131232078970633e107506",
     "customize.toml": "74d4c0bdccfd9a2c1fcece3bbb5e801ca6be7ee97a01df2419578825fd97e17c",
     "help/help.md": "4f3dd71a97562ab0e71ce33d46398db5c63ac11b0cc3c68214af8a9229c51ecc",
     "references/config-resolution.md": "06fc86d23ece015b5aefd56aacff3437cc4df830fc4e8c7cc36ee83f6a2dfabd",

@@ -1,6 +1,6 @@
 [bmod]
 code = "l3io-util"
-version = "3.7.1"
+version = "3.7.2"
 update_source = "github:LiquidLogicLabs/bmad-extensions/skills/l3io-util"
 required_skills = [
   { skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },

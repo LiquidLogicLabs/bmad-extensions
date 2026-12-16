@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["ruamel.yaml>=0.18", "tomlkit>=0.13"]
 # ///
-# pm-status-version: 3.7.1   (machine-readable marker; the doctor reads it off each installed copy — keep at top)
+# pm-status-version: 3.7.2   (machine-readable marker; the doctor reads it off each installed copy — keep at top)
 """
 pm-status.py — deterministic, atomic, round-trip-safe writer of l3io's estimates, actuals
 and calibration beside v7's ticket tree, and the reader behind its progress report.
