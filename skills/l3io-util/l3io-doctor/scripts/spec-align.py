@@ -12,8 +12,8 @@
 """
 spec-align.py -- keeps a project's specs and its implementation in step, for l3io-pm.
 
-Subcommands: build, check-pointers, sections, disposition, check-dispositions, adrs,
-check-links, lease, migrate-adrs. The 3.x epic-closure spec sync (sync-plan, propose,
+Subcommands: build, check-pointers, disposition, check-dispositions, adrs, check-links,
+lease, migrate-adrs. The 3.x epic-closure spec sync (sync-plan, propose,
 commit, reject, check-stale) filed and resolved its items through the issues ledger and went
 with it in Task 4.9; Phase 5 re-homes the spec sync beside bmad-retrospective.
 
@@ -23,11 +23,11 @@ first, and the result decides whether an agent is dispatched at all.
 Global flags come before the subcommand: --project-root (required), --planning-root,
 --impl-root, --state-root (default <impl-root>/state), --pm-status, --spec-paths JSON.
 
-On BMad v7, `check-pointers --story-file` checks Sofia's leaf tickets: it needs only
---project-root, resolves each pointer against the markdown file it names under the project
-root (unless --planning-root or --spec-paths narrows the catalog), and reads the business-AC
-policy from modules.l3io-pm.business_ac_required through BMad core's resolve_config.py. It
-writes nothing; it runs inside Sofia's validate checks.
+`check-pointers --story-file` is the readiness check in Sofia's validate on BMad v7: it reads
+each story's own v7.2.1 template sections for the dimensions ac-dimensions.md maps onto them,
+needs only --project-root, and reads the business policy from
+modules.l3io-pm.business_ac_required through BMad core's resolve_config.py. It writes nothing.
+Its name is historical: the 3.x check it replaced followed `Spec:` pointers.
 
 Exit codes: 0 ok; 1 a report-mode check found problems; 2 a gate refused, or bad input;
 5 the spec-sync lease is held by another owner.
@@ -425,62 +425,9 @@ def cmd_build(ctx, a):
     return 0
 
 
-# -- provenance pointers ---------------------------------------------------------------------- #
+# -- spec pointers ---------------------------------------------------------------------------- #
 
-# The six technical-AC dimensions, in the order ac-dimensions.md lays them out. check-docs
-# check 13 compares this tuple with that layout block; keep it a literal, one name per line.
-DIMENSIONS = (
-    "Interface contracts",
-    "Error and edge case handling",
-    "Observability requirements",
-    "Security considerations",
-    "Testability approach",
-    "Existing-library check",
-)
-TAC_HEADING = "Technical acceptance criteria"
-# The two business-AC dimensions, in the order ac-dimensions.md lays them out. check-docs
-# check 13 compares this tuple with that layout block; keep it a literal, one name per line.
-BUSINESS_DIMENSIONS = (
-    "Outcome",
-    "Non-goals",
-)
-BAC_HEADING = "Business acceptance criteria"
-# Dimensions exempt from the `Spec:` requirement: a negative scope statement has no spec
-# section to resolve against, and demanding `Spec: none — n/a` on every story is noise.
-NO_POINTER_DIMENSIONS = frozenset({"Non-goals"})
-SPEC_LINE_RE = re.compile(r"^\s*(?:[-*]\s+)?Spec:\s*(.*?)\s*$")
-NONE_RE = re.compile(r"^none\s*(?:—|--|-)\s*(\S.*)$", re.IGNORECASE)
 PTR_RE = re.compile(r"^([^\s#`]+\.md)#([^\s#`]+)$")
-NA_RE = re.compile(r"^\s*N/A\s*(?:—|--|-)\s*\S")
-
-
-def story_dimensions(text):
-    """({section: h2 found}, {section: {casefolded dimension: (h3 line, [(lineno, line), ...])}})
-    for the story's `## Business acceptance criteria` ("bac") and `## Technical acceptance
-    criteria` ("tac") sections. Dimensions are kept per section, so one placed under the wrong
-    h2 satisfies neither gate. Lines inside fenced or indented code are dropped."""
-    tokens = parse_md(text)
-    lines = text.splitlines()
-    fenced = set()
-    for t in tokens:
-        if t.type in ("fence", "code_block") and t.map:
-            fenced.update(range(t.map[0], t.map[1]))
-    heads = [(t.map[0], int(t.tag[1:]), tokens[i + 1].content.strip())
-             for i, t in enumerate(tokens) if t.type == "heading_open"]
-    found, dims = {}, {"bac": {}, "tac": {}}
-    for key, heading in (("bac", BAC_HEADING), ("tac", TAC_HEADING)):
-        at = next((ln for ln, lvl, title in heads
-                   if lvl == 2 and title.casefold() == heading.casefold()), None)
-        found[key] = at is not None
-        if at is None:
-            continue
-        end = next((ln for ln, lvl, _ in heads if ln > at and lvl <= 2), len(lines))
-        h3 = [(ln, title) for ln, lvl, title in heads if at < ln < end and lvl == 3]
-        for n, (ln, title) in enumerate(h3):
-            stop = h3[n + 1][0] if n + 1 < len(h3) else end
-            body = [(i + 1, lines[i]) for i in range(ln + 1, stop) if i not in fenced]
-            dims[key][title.casefold()] = (ln + 1, body)
-    return found, dims
 
 
 def resolve_pointer(cat, value):
@@ -500,72 +447,279 @@ def resolve_pointer(cat, value):
     return (path, anchor, s, e["kind"]), None
 
 
-def story_pointers(text):
-    """[(lineno, dimension, value)] for every Spec: line under a known dimension."""
-    _found, dims = story_dimensions(text)
-    out = []
-    for sect, names in (("tac", DIMENSIONS), ("bac", BUSINESS_DIMENSIONS)):
-        for dim in names:
-            for n, line in (dims[sect].get(dim.casefold()) or (0, []))[1]:
-                m = SPEC_LINE_RE.match(line)
-                if m:
-                    out.append((n, dim, m.group(1)))
+# -- readiness: a v7 story against v7's own story template ------------------------------------ #
+#
+# `check-pointers --story-file` reads the sections BMad v7.2.1's story template
+# (bmad-agent-po/assets/story-template.md) already has -- Description, Requirements,
+# Invariants & Boundaries, Verification, Notes -- and writes nothing of its own into a story
+# (ADR-0010, 2026-12-16 amendment). It does not repeat what v7 enforces: `tickets.py trace`
+# resolves `covers` against the parent's Requirements and checks `context:` paths, and Sofia's
+# own Ticket check judges EARS wording. The subcommand keeps its name because wired projects'
+# `workflow.checks.ticket` entries call it by that name.
+
+# The six technical dimensions, in the order ac-dimensions.md lays them out. check-docs
+# check 13 compares this tuple with that layout block; keep it a literal, one name per line.
+DIMENSIONS = (
+    "Interfaces",
+    "Error handling",
+    "Observability",
+    "Security",
+    "Testability",
+    "Existing library",
+)
+# The two business dimensions, in the order ac-dimensions.md lays them out. check-docs
+# check 13 compares this tuple with that layout block; keep it a literal, one name per line.
+BUSINESS_DIMENSIONS = (
+    "Description",
+    "Traced requirements",
+)
+# The dimensions a story states as a `Decision:` line in its Notes, naming the Requirements
+# item or binding invariant that carries it, or `N/A — <reason>`. check-docs check 13 compares
+# this tuple with ac-dimensions.md's Decision-line block.
+DECISION_DIMENSIONS = (
+    "Interfaces",
+    "Observability",
+    "Security",
+    "Existing library",
+)
+# Error handling is an `IF … THEN` Requirements item, or a Decision line marking it N/A.
+# Testability is never N/A: v7's template always carries the Verification table.
+NA_DIMENSIONS = frozenset({*DECISION_DIMENSIONS, "Error handling"})
+
+# v7's id grammar (tickets.py DECLARED_ID_RE at v7.2.1): E01-REQ-01, REQ-03, INV-2, CAP-1,
+# legacy R4, an optional `.n` sub-id.
+ID_RE = re.compile(
+    r"^(?=[A-Z0-9.-]*[0-9])(?:[A-Z][A-Z0-9]{0,5}(?:-[A-Z0-9]+)+|R[0-9]+[A-Za-z]?"
+    r"|(?!E2E\b)E[0-9]+[A-Za-z]?)(?:\.[0-9]+)?(?![0-9A-Za-z_-]|\.[0-9A-Za-z])")
+ID_SEP_RE = re.compile(r"^[`*]*[ \t]*(?:[:(—–]|--(?![A-Za-z0-9])|-[ \t])")
+INV_RE = re.compile(r"\bINV-\d+\b")
+IF_THEN_RE = re.compile(r"\bIF\b.*\bTHEN\b")
+BULLET_RE = re.compile(r"^(?:[-*+]|\d+[.)])[ \t]+")
+VERIFY_RE = re.compile(r"^\s*(?:[-*+]\s+)?Verify:\s*(.*?)\s*$")
+TABLE_SEP_RE = re.compile(r"^\|[\s:\-|]+\|?$")
+PLACEHOLDER_RE = re.compile(r"^\[[^\]]*\][.:]?$")
+COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+DASH = r"(?:\s*[—–]\s*|\s*--\s*|\s+-\s+)"
+DECISION_RE = re.compile(
+    r"^\s*[-*+]\s+(?:\*\*)?Decision(?:\*\*)?\s*(?:\(\d{4}-\d{2}-\d{2}\))?\s*:(?:\*\*)?\s*"
+    r"(?:\d{4}-\d{2}-\d{2}" + DASH + r"|\d{4}-\d{2}-\d{2}:\s*)?"
+    r"(?P<dim>[A-Za-z][A-Za-z ]*?)" + DASH + r"(?P<val>.*?)\s*$")
+NA_RE = re.compile(r"^N/A" + DASH + r"\S", re.IGNORECASE)
+V7_SKIPPED_LEAVES = frozenset({"bug", "spike"})
+
+
+def _frontmatter(text):
+    """(mapping, body offset in lines) of a leading YAML frontmatter block; ({}, 0) if none.
+    Raises ValueError on a block YAML cannot read."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}, 0
+    for i in range(1, len(lines)):
+        if _FM_CLOSE.match(lines[i]):
+            from ruamel.yaml import YAML
+            from ruamel.yaml.error import YAMLError
+            try:
+                data = YAML(typ="safe").load("\n".join(lines[1:i])) or {}
+            except YAMLError as e:
+                raise ValueError(f"frontmatter is not YAML ({e.__class__.__name__})") from e
+            if not isinstance(data, dict):
+                raise ValueError("frontmatter is not a mapping")
+            return data, i + 1
+    return {}, 0
+
+
+def story_sections(text):
+    """{casefolded h2 title: (heading lineno, [(lineno, line), ...])}. HTML comments (the
+    template's examples sit in them) and fenced or indented code are dropped; line numbers are
+    1-based and unshifted."""
+    text = COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+    tokens = parse_md(text)
+    lines = text.splitlines()
+    fenced = set()
+    for t in tokens:
+        if t.type in ("fence", "code_block") and t.map:
+            fenced.update(range(t.map[0], t.map[1]))
+    heads = [(t.map[0], int(t.tag[1:]), tokens[i + 1].content.strip())
+             for i, t in enumerate(tokens) if t.type == "heading_open"]
+    out = {}
+    for n, (ln, lvl, title) in enumerate(heads):
+        if lvl != 2 or title.casefold() in out:
+            continue
+        end = next((h for h, hl, _ in heads[n + 1:] if hl <= 2), len(lines))
+        out[title.casefold()] = (ln + 1, [(i + 1, lines[i]) for i in range(ln + 1, end)
+                                          if i not in fenced])
     return out
 
 
-def _check_dimensions(cat, dims, names):
-    """[(lineno, message)] for one section's dimension tuple."""
-    errs = []
-    for dim in names:
-        d = dims.get(dim.casefold())
-        if d is None:
-            errs.append((0, f"{dim}: missing dimension (### {dim})"))
-            continue
-        h3_line, body = d
-        content = [(n, line) for n, line in body if line.strip()]
-        if not content:
-            errs.append((h3_line, f"{dim}: empty"))
-            continue
-        if NA_RE.match(content[0][1]):
-            continue
-        if dim in NO_POINTER_DIMENSIONS:
-            continue
-        specs = [(n, SPEC_LINE_RE.match(line).group(1)) for n, line in content
-                 if SPEC_LINE_RE.match(line)]
-        if not specs:
-            errs.append((h3_line, (f"{dim}: no Spec: line -- end it with `Spec: <path>#<anchor>` "
-                                  f"or `Spec: none — <reason>`")))
-            continue
-        nones = [(n, v) for n, v in specs if v.lower().startswith("none")]
-        if nones:
-            if len(specs) > 1:
-                errs.append((nones[0][0], f"{dim}: `Spec: none` must be the only Spec: line"))
-            elif not NONE_RE.match(nones[0][1]):
-                errs.append((nones[0][0], f"{dim}: `Spec: none` needs a reason after the dash"))
-            continue
-        for n, v in specs:
-            hit, why = resolve_pointer(cat, v)
-            if hit is None:
-                errs.append((n, f"{dim}: {why}"))
-    return errs
+def _filled(body):
+    """The section's non-blank lines that are not a bare `[placeholder]`."""
+    return [(n, s) for n, line in body if (s := line.strip()) and not PLACEHOLDER_RE.match(s)]
 
 
-def check_story(cat, text):
-    """(technical, business). technical is None when the story has no `## Technical acceptance
-    criteria` section (pre-provenance). business is None when it has no `## Business acceptance
-    criteria` section (pre-business) -- the caller decides whether that is fatal."""
-    found, dims = story_dimensions(text)
-    technical = _check_dimensions(cat, dims["tac"], DIMENSIONS) if found["tac"] else None
-    business = _check_dimensions(cat, dims["bac"], BUSINESS_DIMENSIONS) if found["bac"] else None
+def requirement_items(body):
+    """[(lineno, id or None, text)] for each top-level item of a Requirements section."""
+    out = []
+    for n, line in body:
+        if not BULLET_RE.match(line):
+            continue
+        cleaned = BULLET_RE.sub("", line.strip())
+        bare = re.sub(r"^[`*]+", "", cleaned)
+        m = ID_RE.match(bare)
+        rid = m.group(0) if m and ID_SEP_RE.match(bare[m.end():]) else None
+        out.append((n, rid, cleaned))
+    return out
+
+
+def _ids_in(text):
+    """Every id-shaped token in `text`, in order."""
+    out = []
+    for tok in re.split(r"[\s,;/|]+", text):
+        tok = tok.strip("`*[]().:;")
+        if tok and ID_RE.fullmatch(tok) and tok not in out:
+            out.append(tok)
+    return out
+
+
+def verification_rows(body):
+    """[(lineno, [ids in the first cell])] for each data row of the Verification table."""
+    rows, lines = [], [(n, line.strip()) for n, line in body]
+    for k, (n, s) in enumerate(lines):
+        if not s.startswith("|") or TABLE_SEP_RE.match(s):
+            continue
+        if k + 1 < len(lines) and TABLE_SEP_RE.match(lines[k + 1][1]):
+            continue  # the header row
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        rows.append((n, _ids_in(cells[0]) if cells else []))
+    return rows
+
+
+def _cited(rid, text):
+    return re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(rid)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])",
+                     text) is not None
+
+
+def story_shape(fm, sections):
+    """Why v7 would not hold this story to full criteria yet, or None when it would.
+
+    Mirrors v7.2.1: `refined: false` is a story REFINE has not finished; a pulled story with
+    no `refined` line and only a `Verify:` under Requirements is one its entry lets the build
+    take as it is (ticket.md, "Reviewing or refining"); a story in the v7.0/7.1 generic ticket
+    template (`## Done when`, no `## Verification`) stays valid (validate-checks.md, Ticket)."""
+    refined = fm.get("refined")
+    if refined is False or str(refined).strip().lower() == "false":
+        return "unrefined (refined: false); checked once REFINE sets refined: true"
+    req = sections.get("requirements", (0, []))[1]
+    if ("refined" not in fm and "verification" not in sections and not requirement_items(req)
+            and any(VERIFY_RE.match(line) for _n, line in req)):
+        return "pulled without refining; v7 builds it from its Verify: line"
+    if "verification" not in sections and "done when" in sections:
+        return "the v7.0/7.1 ticket template (Done when); v7 keeps it valid"
+    return None
+
+
+def _decisions(notes, known_ids):
+    """({dimension: ('na' | 'ids', lineno)}, [(lineno, message)]) from Notes' Decision lines."""
+    names = {d.casefold(): d for d in DIMENSIONS}
+    found, errs = {}, []
+    for n, line in notes:
+        m = DECISION_RE.match(line)
+        if not m or m.group("dim").strip().casefold() not in names:
+            continue
+        dim, val = names[m.group("dim").strip().casefold()], m.group("val")
+        if dim not in DECISION_DIMENSIONS and dim not in NA_DIMENSIONS:
+            errs.append((n, f"{dim}: the Verification table proves it; it takes no Decision line"))
+            continue
+        if val.upper().startswith("N/A"):
+            if dim not in NA_DIMENSIONS:
+                errs.append((n, f"{dim}: cannot be N/A"))
+            elif not NA_RE.match(val):
+                errs.append((n, f"{dim}: `N/A` needs a reason after the dash"))
+            else:
+                found.setdefault(dim, ("na", n))
+            continue
+        if dim not in DECISION_DIMENSIONS:
+            errs.append((n, (f"{dim}: a Decision line can only mark it `N/A — <reason>`; "
+                             f"write the `IF … THEN` Requirements item instead")))
+            continue
+        ids = []
+        for tok in re.split(r"[\s,;]+", val):
+            tok = tok.strip("`*[]().:;")
+            if not tok or not ID_RE.fullmatch(tok):
+                break
+            ids.append(tok)
+        if not ids:
+            errs.append((n, (f"{dim}: name the Requirements item or invariant that carries it "
+                             f"(`Decision: {dim} — E01-REQ-04`), or `N/A — <reason>`")))
+            continue
+        unknown = [i for i in ids if i not in known_ids]
+        if unknown:
+            errs.append((n, (f"{dim}: {', '.join(unknown)} is not a Requirements item or binding "
+                             f"invariant of this story")))
+            continue
+        found.setdefault(dim, ("ids", n))
+    return found, errs
+
+
+def check_story(fm, sections):
+    """(technical, business): [(lineno, message)] each, for a story v7 holds to full criteria."""
+    req_line, req = sections.get("requirements", (0, []))
+    items = requirement_items(req)
+    req_ids = [rid for _n, rid, _t in items if rid]
+    inv_body = sections.get("invariants & boundaries", (0, []))[1]
+    inv_ids = {*INV_RE.findall(" ".join(line for _n, line in inv_body)),
+               *(str(i) for i in (fm.get("invariants") or []) if INV_RE.fullmatch(str(i)))}
+    notes = sections.get("notes", (0, []))[1]
+    decided, technical = _decisions(notes, {*req_ids, *inv_ids})
+
+    if "requirements" not in sections:
+        technical.append((0, "no `## Requirements` section (v7's story template carries one)"))
+    elif not items:
+        technical.append((req_line, "Requirements holds no items"))
+
+    if "Error handling" not in decided and not any(IF_THEN_RE.search(t) for _n, _r, t in items):
+        technical.append((req_line, ("Error handling: no `IF … THEN` Requirements item, and no "
+                                     "`Decision: Error handling — N/A — <reason>` in Notes")))
+
+    ver = sections.get("verification")
+    if ver is None:
+        technical.append((0, "Testability: no `## Verification` section"))
+    else:
+        ver_line, ver_body = ver
+        rows = verification_rows(ver_body)
+        if not rows:
+            technical.append((ver_line, "Testability: the Verification table has no rows"))
+        proven = {i for _n, ids in rows for i in ids}
+        missing = [rid for rid in req_ids if rid not in proven]
+        if missing:
+            technical.append((ver_line, (f"Testability: no Verification row for "
+                                         f"{', '.join(missing)}")))
+        verify = [VERIFY_RE.match(line).group(1) for _n, line in ver_body if VERIFY_RE.match(line)]
+        if not any(v and not PLACEHOLDER_RE.match(v) for v in verify):
+            technical.append((ver_line, "Testability: no `Verify:` line under Verification"))
+
+    for dim in DECISION_DIMENSIONS:
+        if dim not in decided:
+            technical.append((0, (f"{dim}: no `Decision: {dim} — <requirement or INV id>` or "
+                                  f"`Decision: {dim} — N/A — <reason>` line in Notes")))
+
+    business = []
+    desc = sections.get("description")
+    if desc is None or not _filled(desc[1]):
+        business.append((desc[0] if desc else 0, "Description: missing or unfilled"))
+    covers = [str(c) for c in (fm.get("covers") or [])]
+    req_text = "\n".join(t for _n, _r, t in items)
+    if str(fm.get("parent") or "").strip():
+        if not covers:
+            business.append((0, "Traced requirements: `covers` names no parent requirement"))
+        uncited = [c for c in covers if not _cited(c, req_text)]
+        if uncited:
+            business.append((req_line, (f"Traced requirements: {', '.join(uncited)} is in "
+                                        f"`covers` but no Requirements item cites it")))
+    elif not req_ids:
+        business.append((req_line, ("Traced requirements: a story with no parent numbers its "
+                                    "own Requirements (REQ-01, …)")))
     return technical, business
 
-
-def all_story_files(ctx):
-    ctx.need("impl")
-    return sorted(glob.glob(os.path.join(ctx.impl, "epic-*", "sprint-*", "stories", "*.md")))
-
-
-# -- v7 leaves ------------------------------------------------------------------------------ #
 
 # A BMad v7 ticket's frontmatter `type`. A container's acceptance criteria are its children's,
 # so only a leaf is checked. v7.2.1's containers (tickets.py CONTAINER_TYPES) add `program`.
@@ -591,28 +745,6 @@ def leaf_type(text):
     return None
 
 
-class _PointedCatalog(dict):
-    """The catalog of a v7 leaf's own pointer targets. A v7 project's specs are its tickets
-    and their sources and companions, which sit beside the ticket tree and under no one
-    planning folder, so a pointer's file is looked up where it says it is."""
-
-    missing = "does not exist under the project root"
-
-
-def pointed_catalog(ctx, texts):
-    """Every markdown file under the project root that a `Spec:` line in `texts` names."""
-    cat = _PointedCatalog()
-    for text in texts:
-        for _n, _dim, value in story_pointers(text):
-            m = PTR_RE.match(value.strip().strip("`"))
-            if not m or m.group(1) in cat or os.path.isabs(m.group(1)):
-                continue
-            full = os.path.normpath(os.path.join(ctx.project, m.group(1)))
-            if _under(full, ctx.project) and os.path.isfile(full):
-                cat[m.group(1)] = catalog_entry(ctx, m.group(1), _kind_for_path(full) or "other")
-    return cat
-
-
 def resolve_config_key(ctx, key):
     """One key from BMad core's resolver at `{project-root}/_bmad/scripts/resolve_config.py`,
     or None when the resolver is not installed or does not set the key."""
@@ -633,7 +765,7 @@ def resolve_config_key(ctx, key):
 
 
 def business_policy(ctx, a):
-    """`required` or `advisory` for a v7 leaf of work type `--work-type`. An explicit
+    """`required` or `advisory` for a v7 story of work type `--work-type`. An explicit
     `--business` wins; otherwise the work type is looked up in business_ac_required."""
     if a.business:
         return a.business
@@ -650,89 +782,46 @@ def business_policy(ctx, a):
 
 
 def cmd_check_pointers(ctx, a):
-    if a.work_type and not a.story_file:
-        raise SAError(2, "--work-type applies to --story-file only")
-    if a.story_file:
-        stories = [ctx.abs(s) for s in a.story_file]
-        texts = []
-        for s in stories:
-            try:
-                texts.append(read_text(s))
-            except (OSError, UnicodeDecodeError):
-                continue
-        business_mode = business_policy(ctx, a)
-        cat = (load_catalog(ctx) if ctx.planning or ctx.spec_paths_arg is not None
-               else pointed_catalog(ctx, texts))
-    else:
-        stories = all_story_files(ctx) if a.all else [ctx.abs(s) for s in a.story]
-        business_mode = a.business or "advisory"
-        cat = load_catalog(ctx)
-    broken, pre, pre_business = 0, [], []
-    for s in stories:
+    business_mode = business_policy(ctx, a)
+    broken = 0
+    for s in (ctx.abs(p) for p in a.story_file):
         rel = ctx.rel(s)
         try:
             text = read_text(s)
-        except (OSError, UnicodeDecodeError) as e:
+            fm, _ = _frontmatter(text)
+        except (OSError, UnicodeDecodeError, ValueError) as e:
             sys.stderr.write(f"{rel}: unreadable ({e})\n")
             broken += 1
             continue
-        if a.story_file and leaf_type(text) in V7_CONTAINER_TYPES:
-            sys.stderr.write(f"{rel}: a v7 {leaf_type(text)} is a container; its leaves carry "
-                             f"the acceptance criteria, so check those\n")
+        kind = leaf_type(text)
+        if kind in V7_CONTAINER_TYPES:
+            sys.stderr.write(f"{rel}: a v7 {kind} is a container; its stories carry the "
+                             f"acceptance criteria, so check those\n")
             broken += 1
             continue
-        technical, business = check_story(cat, text)
-        if technical is None:
-            pre.append(rel)
-            if not a.all:
-                sys.stderr.write(f"{rel}: pre-provenance: no '## {TAC_HEADING}' section -- "
-                                 f"treat it as thin and enrich it\n")
-                broken += 1
+        if kind is None:
+            sys.stderr.write(f"{rel}: no frontmatter `type`, so not a v7 ticket\n")
+            broken += 1
             continue
-        errs = list(technical)
-        if business is None:
-            pre_business.append(rel)
-            msg = (f"{rel}: no '## {BAC_HEADING}' section -- "
-                   f"state the outcome this story serves and its non-goals\n")
-            if business_mode == "required" and not a.all:
-                sys.stderr.write(msg)
-                broken += 1
-                continue
-            sys.stderr.write("INFO " + msg)
-        else:
-            errs += business
-        for n, msg in errs:
-            sys.stderr.write(f"{rel}:{n}: {msg}\n")
-        broken += bool(errs)
-    if a.all:
-        for rel in pre:
-            print(f"INFO pre-provenance: {rel}")
-        for rel in pre_business:
-            print(f"INFO pre-business: {rel}")
-        if broken:
-            print(f"check-pointers --all: {broken} story file(s) with broken pointers")
-            return 1
-        print(f"OK check-pointers --all: {len(stories)} story file(s), "
-              f"{len(pre)} pre-provenance, {len(pre_business)} pre-business")
-        return 0
+        if kind in V7_SKIPPED_LEAVES:
+            sys.stderr.write(f"INFO {rel}: a {kind} carries its template's own criteria; "
+                             f"the readiness dimensions apply to stories\n")
+            continue
+        sections = story_sections(text)
+        why = story_shape(fm, sections)
+        if why:
+            sys.stderr.write(f"INFO {rel}: {why}\n")
+            continue
+        technical, business = check_story(fm, sections)
+        for n, msg in technical:
+            sys.stderr.write(f"{rel}{f':{n}' if n else ''}: {msg}\n")
+        for n, msg in business:
+            prefix = "" if business_mode == "required" else "INFO "
+            sys.stderr.write(f"{prefix}{rel}{f':{n}' if n else ''}: {msg}\n")
+        broken += bool(technical or (business and business_mode == "required"))
     if broken:
         return 2
-    print(f"OK check-pointers: {len(stories)} story file(s)")
-    return 0
-
-
-def cmd_sections(ctx, a):
-    cat = load_catalog(ctx)
-    seen = {}
-    for s in a.stories:
-        for _, _, value in story_pointers(read_text(ctx.abs(s))):
-            hit, _ = resolve_pointer(cat, value)
-            if hit is not None:
-                seen[(hit[0], hit[1])] = hit[2]
-    for (path, anchor), sec in sorted(seen.items(), key=lambda kv: (kv[0][0], kv[1].start)):
-        print(f"{path}#{anchor} L{sec.start}–{sec.end}")
-    if not seen:
-        print("(no resolvable pointers)")
+    print(f"OK check-pointers: {len(a.story_file)} story file(s)")
     return 0
 
 
@@ -1374,26 +1463,17 @@ def build_parser():
     g.add_argument("--check", action="store_true", help="exit 1 when stale; write nothing")
     b.set_defaults(func=cmd_build)
 
-    cp = sub.add_parser("check-pointers", help="provenance: every dimension's Spec: line")
-    g = cp.add_mutually_exclusive_group(required=True)
-    g.add_argument("--story", nargs="+", help="gate mode: exit 2 on any problem")
-    g.add_argument("--all", action="store_true",
-                   help="report mode over every story: exit 1 on broken pointers")
-    g.add_argument("--story-file", nargs="+",
-                   help="gate mode over BMad v7 leaf tickets: exit 2 on any problem; pointers "
-                        "resolve against any markdown file under the project root")
+    cp = sub.add_parser("check-pointers",
+                        help="readiness: a v7 story's dimensions, read from its own template")
+    cp.add_argument("--story-file", nargs="+", required=True,
+                    help="BMad v7 story files: exit 2 on any blocking finding")
     cp.add_argument("--business", choices=("required", "advisory"), default=None,
-                    help="required: a missing business AC section is an error (gate mode); "
-                         "advisory: reported on stderr only. Default: advisory, except under "
-                         "--story-file, where modules.l3io-pm.business_ac_required decides")
+                    help="required: a business finding blocks; advisory: reported as INFO. "
+                         "Default: modules.l3io-pm.business_ac_required decides")
     cp.add_argument("--work-type", choices=WORK_TYPES, default=None,
-                    help="--story-file only: the leaf's work type, looked up in "
-                         "business_ac_required (default CODE)")
+                    help="the story's work type, looked up in business_ac_required "
+                         "(default CODE)")
     cp.set_defaults(func=cmd_check_pointers)
-
-    se = sub.add_parser("sections", help="the stories' pointers as de-duplicated line ranges")
-    se.add_argument("--stories", nargs="+", required=True)
-    se.set_defaults(func=cmd_sections)
 
     dp = sub.add_parser("disposition", help="record one drift finding's disposition")
     dp.add_argument("--review", required=True)

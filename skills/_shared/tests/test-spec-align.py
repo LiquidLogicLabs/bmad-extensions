@@ -345,272 +345,16 @@ class TestBuild(Project):
         self.assertIn("WARN spec index is", r.stderr)
 
 
-DIMS = ["Interface contracts", "Error and edge case handling", "Observability requirements",
-        "Security considerations", "Testability approach", "Existing-library check"]
-
-
-def story(dims, head="# E001-S01-001: A story\n\nSome prose.\n"):
-    parts = [head, "## Technical acceptance criteria\n"]
-    for name in DIMS:
-        if name in dims:
-            parts.append(f"### {name}\n\n{dims[name]}\n")
-    parts.append("## Files in scope\n\n- `src/a.py` — the module\n")
-    return "\n".join(parts)
-
-
-def full_story(**overrides):
-    dims = {d: f"Content for {d}.\nSpec: {ARCH_REL}#data-model" for d in DIMS}
-    for k, v in overrides.items():
-        dims[k.replace("_", " ")] = v
-    return story(dims)
-
-
-BUSINESS_DIMS = ["Outcome", "Non-goals"]
-
-
-def business_block(dims):
-    parts = ["## Business acceptance criteria\n"]
-    for name in BUSINESS_DIMS:
-        if name in dims:
-            parts.append(f"### {name}\n\n{dims[name]}\n")
-    return "\n".join(parts)
-
-
-def full_business(**overrides):
-    dims = {"Outcome": f"Support can trace a deploy.\nSpec: {ARCH_REL}#data-model",
-            "Non-goals": "Does not migrate the legacy jobs."}
-    for k, v in overrides.items():
-        dims[k.replace("_", "-")] = v
-    return business_block(dims)
-
-
-def story_with_business(business=None, **tac_overrides):
-    """Business section above the technical one, as the contract requires."""
-    head = "# E001-S01-001: A story\n\nSome prose.\n"
-    body = full_story(**tac_overrides)
-    bus = full_business() if business is None else business
-    return body.replace(head, head + "\n" + bus + "\n", 1)
-
-
-STORY_REL = f"{IMPL}/epic-001/sprint-01/stories/E001-S01-001.md"
-
-
-class TestPointers(Project):
-    def setUp(self):
-        super().setUp()
-        self.write(ARCH_REL, ARCH)
-
-    def check(self, text, rel=STORY_REL):
-        self.write(rel, text)
-        return self.sa("check-pointers", "--story", self.path(rel))
-
-    def test_complete_story_passes(self):
-        r = self.check(full_story())
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_missing_dimension_blocks(self):
-        dims = {d: f"x\nSpec: {ARCH_REL}#data-model" for d in DIMS if d != DIMS[2]}
-        r = self.check(story(dims))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Observability requirements: missing dimension", r.stderr)
-
-    def test_not_applicable_dimension_needs_no_pointer(self):
-        r = self.check(full_story(Security_considerations="N/A — internal batch job, no input."))
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_applicable_dimension_without_pointer_blocks(self):
-        r = self.check(full_story(Testability_approach="Unit tests at the service boundary."))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Testability approach: no Spec: line", r.stderr)
-
-    def test_spec_none_with_reason_passes(self):
-        r = self.check(full_story(
-            Observability_requirements="Log each order.\nSpec: none — no observability section"))
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_spec_none_without_reason_blocks(self):
-        r = self.check(full_story(Observability_requirements="Log it.\nSpec: none"))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("needs a reason", r.stderr)
-
-    def test_spec_none_plus_pointer_blocks(self):
-        r = self.check(full_story(Observability_requirements=(
-            f"Log it.\nSpec: none — nothing\nSpec: {ARCH_REL}#data-model")))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("must be the only Spec: line", r.stderr)
-
-    def test_several_pointers_on_one_dimension_pass(self):
-        r = self.check(full_story(Interface_contracts=(
-            f"POST /orders.\nSpec: {ARCH_REL}#order-api\n- Spec: {ARCH_REL}#data-model-1")))
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_unknown_path_and_anchor_block(self):
-        r = self.check(full_story(Interface_contracts=(
-            "x\nSpec: docs/nowhere.md#a\nSpec: " + ARCH_REL + "#no-such-anchor")))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("docs/nowhere.md is not in the spec index", r.stderr)
-        self.assertIn("has no anchor #no-such-anchor", r.stderr)
-
-    def test_spec_line_inside_a_fence_does_not_count(self):
-        r = self.check(full_story(Interface_contracts=(
-            f"Example:\n\n```\nSpec: {ARCH_REL}#data-model\n```\n")))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Interface contracts: no Spec: line", r.stderr)
-
-    def test_pre_provenance_blocks_story_mode(self):
-        r = self.check("# Old story\n\nInterface: POST /x.\n")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("pre-provenance", r.stderr)
-
-    def test_all_mode_informs_on_pre_provenance_and_reports_broken(self):
-        self.write(STORY_REL, "# Old story\n\nNo ACs.\n")
-        r = self.sa("check-pointers", "--all")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("INFO pre-provenance", r.stdout)
-        self.write(f"{IMPL}/epic-001/sprint-02/stories/E001-S02-001.md",
-                   full_story(Interface_contracts=f"x\nSpec: {ARCH_REL}#gone"))
-        r = self.sa("check-pointers", "--all")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("E001-S02-001.md", r.stderr)
-
-    def test_sections_dedupes_and_prints_ranges(self):
-        a = self.write(STORY_REL, full_story(Interface_contracts=f"x\nSpec: {ARCH_REL}#order-api"))
-        b = self.write(f"{IMPL}/epic-001/sprint-01/stories/E001-S01-002.md", full_story())
-        r = self.sa("sections", "--stories", a, b)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout.splitlines(), [f"{ARCH_REL}#data-model L5–8",
-                                                 f"{ARCH_REL}#order-api L9–16"])
-
-
-class TestBusinessParsing(Project):
-    def setUp(self):
-        super().setUp()
-        self.write(ARCH_REL, ARCH)
-
-    def check(self, text, rel=STORY_REL):
-        self.write(rel, text)
-        return self.sa("check-pointers", "--story", self.path(rel))
-
-    def test_business_section_is_parsed_and_passes(self):
-        r = self.check(story_with_business())
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_business_section_absent_is_still_valid(self):
-        r = self.check(full_story())
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-
-class TestBusinessGate(Project):
-    def setUp(self):
-        super().setUp()
-        self.write(ARCH_REL, ARCH)
-
-    def check(self, text, *extra, rel=STORY_REL):
-        self.write(rel, text)
-        return self.sa("check-pointers", "--story", self.path(rel), *extra)
-
-    def test_technical_dimension_under_business_h2_does_not_satisfy_technical_gate(self):
-        # Hand-built: business_block() would drop a name outside BUSINESS_DIMS.
-        misplaced = (
-            "## Business acceptance criteria\n\n"
-            f"### Outcome\n\nSupport can trace a deploy.\nSpec: {ARCH_REL}#data-model\n\n"
-            "### Non-goals\n\nDoes not migrate the legacy jobs.\n\n"
-            f"### Existing-library check\n\nUse the platform.\nSpec: {ARCH_REL}#data-model\n")
-        dims = {d: f"Content for {d}.\nSpec: {ARCH_REL}#data-model"
-                for d in DIMS if d != "Existing-library check"}
-        head = "# E001-S01-001: A story\n\nSome prose.\n"
-        text = story(dims).replace(head, head + "\n" + misplaced + "\n", 1)
-        self.assertEqual(text.count("### Existing-library check"), 1)
-        r = self.check(text)
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("Existing-library check", r.stderr)
-
-    def test_absent_business_is_advisory_by_default(self):
-        r = self.check(full_story())
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_absent_business_blocks_when_required(self):
-        r = self.check(full_story(), "--business", "required")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("no '## Business acceptance criteria' section", r.stderr)
-
-    def test_absent_business_warns_when_advisory(self):
-        r = self.check(full_story(), "--business", "advisory")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("INFO ", r.stderr)
-        self.assertIn("no '## Business acceptance criteria'", r.stderr)
-
-    def test_complete_business_passes_when_required(self):
-        r = self.check(story_with_business(), "--business", "required")
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_missing_business_dimension_blocks_when_required(self):
-        r = self.check(story_with_business(business=business_block({"Outcome": "x\nSpec: none — no spec yet"})),
-                       "--business", "required")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Non-goals: missing dimension", r.stderr)
-
-    def test_empty_business_section_blocks_when_required(self):
-        r = self.check(story_with_business(business="## Business acceptance criteria\n"),
-                       "--business", "required")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Outcome: missing dimension", r.stderr)
-
-    def test_outcome_needs_a_pointer(self):
-        r = self.check(story_with_business(business=full_business(Outcome="Faster deploys.")),
-                       "--business", "required")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Outcome: no Spec: line", r.stderr)
-
-    def test_non_goals_needs_no_pointer(self):
-        r = self.check(story_with_business(), "--business", "required")
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_non_goals_accepts_not_applicable(self):
-        r = self.check(story_with_business(business=full_business(Non_goals="N/A — scope is a single file.")),
-                       "--business", "required")
-        self.assertEqual(r.returncode, 0, r.stderr)
-
-    def test_business_spec_line_inside_a_fence_does_not_count(self):
-        r = self.check(story_with_business(business=full_business(
-            Outcome=f"Example:\n\n```\nSpec: {ARCH_REL}#data-model\n```\n")), "--business", "required")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Outcome: no Spec: line", r.stderr)
-
-    def test_business_present_without_tac_is_still_pre_provenance(self):
-        text = "# E001-S01-001: A story\n\n" + full_business() + "\n"
-        r = self.check(text, "--business", "required")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("pre-provenance", r.stderr)
-
-    def test_all_mode_pre_business_is_reported_as_info(self):
-        self.write(STORY_REL, full_story())
-        r = self.sa("check-pointers", "--all")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("INFO pre-business", r.stdout)
-
-    def test_all_mode_with_business_required_still_exits_zero(self):
-        self.write(STORY_REL, full_story())
-        r = self.sa("check-pointers", "--all", "--business", "required")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("INFO pre-business", r.stdout)
-
-
-# -- v7 leaves (check-pointers --story-file) ------------------------------------------------ #
-# A BMad v7 leaf is a ticket file in Sofia's tree: YAML frontmatter with its `type`, then the
-# ticket body. The specs it points at are the tickets above it and their sources and
-# companions, which live beside the tree rather than under a planning folder, so a pointer
-# resolves against any markdown file under the project root unless --planning-root or
-# --spec-paths narrows the catalog. The business-AC policy is read from the project's own
-# config (modules.l3io-pm.business_ac_required) instead of being passed in.
+# -- readiness (check-pointers --story-file) ------------------------------------------------- #
+# A BMad v7 story is a ticket file in Sofia's tree, written from v7.2.1's story template
+# (bmad-agent-po/assets/story-template.md): frontmatter, then Description, Requirements,
+# Invariants & Boundaries, Verification, References and Notes. The check reads the readiness
+# dimensions out of those sections (ac-dimensions.md) and adds none of its own. The fixtures
+# below keep the template's own text -- its HTML comments, its id and table shapes -- so a
+# change in how the check reads the template is a change these tests see.
 
 V7_EPIC = "_bmad-output/initiative-shop/tickets/epic-cart"
-V7_EPIC_FILE = f"{V7_EPIC}/epic-cart.md"
 V7_LEAF_REL = f"{V7_EPIC}/tickets/story-basket.md"
-V7_EPIC_TEXT = ("---\ntype: epic\nafter: []\n---\n\n# Cart\n\n## Outcome\n\nShoppers keep a "
-                "basket.\n\n## Requirements\n\nR1 (prd FR-2): a basket survives a reload.\n")
-V7_FRONT = ('---\nid: 1\ntype: {type}\ntitle: "Basket"\nparent: epic-cart\n'
-            "refined: true\nhitl: false\nrisk: low\n---\n\n")
 
 FAKE_RESOLVE_CONFIG = """\
 import json, sys
@@ -619,139 +363,335 @@ keys = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a in ("--key", "-k")]
 print(json.dumps({{k: values[k] for k in keys if k in values}}))
 """
 
+V7_FRONTMATTER = """\
+---
+tracker_id: ""   # with remote (url): set by `tickets.py mirror`; cut on the repo store
+id: 1   # tickets.toml entry id, or the folder's next_id if none
+type: {type}
+title: "Basket survives a reload"
+parent: {parent}
+covers: {covers}
+okrs: []   # OKR-N IDs this story advances or measures
+invariants: [INV-1]   # binding INV-N IDs enforced by this story
+context: []
+after: []
+assignee: ""
+# status, assignee, blocked_at, blocked_reason live in the plan beside this file, not here
+{refined}hitl: false   # true when a person executes part of the work
+risk: low
+---
 
-def v7_leaf(business=None, kind="story", **tac):
-    """A refined v7 story: frontmatter, then both AC sections pointing at its epic's file."""
-    tac = {k: v for k, v in tac.items()}
-    dims = {d: f"Content for {d}.\nSpec: {V7_EPIC_FILE}#requirements" for d in DIMS}
-    for k, v in tac.items():
-        dims[k.replace("_", " ")] = v
-    head = "# Basket\n\n## Description\n\nA basket that survives a reload.\n"
-    body = story(dims, head=head)
-    bus = (business_block({"Outcome": f"Shoppers keep a basket.\nSpec: {V7_EPIC_FILE}#outcome",
-                           "Non-goals": "No saved-for-later list."})
-           if business is None else business)
-    return V7_FRONT.format(type=kind) + body.replace(head, head + "\n" + bus + "\n", 1)
+<!-- Refined Story: flat atomic EARS clauses citing verbatim parent `E0X-REQ-xx` / `REQ-NN` and `(OKR-N)` measurement IDs, binding `INV-N`, and compact verification. Standalone `backlog/` stories use local `REQ-01..` IDs. Leave done or dropped tickets unchanged. -->
+
+# Basket survives a reload
+"""
+
+V7_DESCRIPTION = """
+## Description
+
+Shoppers keep their basket across a page reload, so the cart epic's first journey works.
+"""
+
+V7_REQUIREMENTS = """
+## Requirements
+
+<!-- Flat atomic EARS clauses (one `shall` per item, active voice, named subject, <= 25 words, zero vague qualifiers). Cite parent `E0X-REQ-xx` / `REQ-NN` verbatim and tag OKR measurement lines with `(OKR-N)`. Include `IF ... THEN` failure paths. Pulled unrefined stories hold `Verify:` until refined. -->
+
+- **E01-REQ-01 — Reload keeps basket:** WHEN the shopper reloads the page, the cart service shall restore the basket.
+- **E01-REQ-02 — Store down:** IF the basket store is unreachable, THEN the cart service shall show an empty basket and a retry notice.
+- **E01-REQ-03 (OKR-1) — Restore event:** WHEN a basket is restored, the cart service shall log one `basket.restored` event with the correlation id.
+"""
+
+V7_INVARIANTS = """
+## Invariants & Boundaries
+
+<!-- Binding `INV-N` IDs inherited from the epic plus adjacent behavior this story must not alter. Cut local lines if none beyond the epic. -->
+
+- Binding invariants: `INV-1` (basket data stays in the shopper's session)
+- Must not change: the checkout API.
+"""
+
+V7_VERIFICATION = """
+## Verification
+
+| Case / ID | Input / Condition | Expected Observable Output | Check Method |
+| --- | --- | --- | --- |
+| E01-REQ-01 | Basket with 2 items, reload | The same 2 items | Automated test |
+| E01-REQ-02 | Basket store stopped | Empty basket and a retry notice | Negative test |
+| E01-REQ-03 | A basket is restored | One `basket.restored` line with a correlation id | Log assertion |
+
+Verify: Add two items, reload the page, and see both items still in the basket.
+"""
+
+V7_REFERENCES = """
+## References
+
+<!-- `type — location, section`, using `{project-root}`-relative paths or URLs verified open. -->
+
+- parent — _bmad-output/initiative-shop/tickets/epic-cart/epic-cart.md, section Requirements
+"""
+
+V7_DECISIONS = (
+    "- Decision: Interfaces — E01-REQ-01",
+    "- Decision: Observability — E01-REQ-03",
+    "- Decision (2026-12-16): Security — INV-1",
+    "- Decision: Existing library — N/A — the store client already retries",
+)
+
+# tickets.py's PULLED layout at v7.2.1 (`cmd_pull`): what `tickets.py pull` writes before
+# REFINE, with `refined: false` only when the entry says `refine = true`.
+V7_PULLED = """\
+---
+id: 1
+type: story
+title: "Basket survives a reload"
+parent: epic-cart
+covers: [E01-REQ-01]
+after: []
+{refined}hitl: false
+---
+
+# Basket survives a reload
+
+## Description
+
+Shoppers keep their basket across a reload.
+
+## Requirements
+
+Verify: add two items, reload, and see both.
+
+## References
+
+- parent — _bmad-output/initiative-shop/tickets/epic-cart/epic-cart.md
+"""
 
 
-class TestV7Leaf(Project):
-    def setUp(self):
-        super().setUp()
-        self.write(ARCH_REL, ARCH)
-        self.write(V7_EPIC_FILE, V7_EPIC_TEXT)
+def v7_story(*, kind="story", parent="epic-cart", covers="[E01-REQ-01, E01-REQ-02, E01-REQ-03]",
+             refined="refined: true   # true once the user approves Requirements and Verification\n",
+             description=V7_DESCRIPTION, requirements=V7_REQUIREMENTS, invariants=V7_INVARIANTS,
+             verification=V7_VERIFICATION, decisions=V7_DECISIONS, extra_notes=()):
+    """A refined story in v7.2.1's story template, every dimension covered."""
+    notes = ("\n## Notes\n\n<!-- Local unsettled items only (`Assumption:`, `Open question:`, "
+             "`Unknown:`, `Decision:`, `Dropped:`). Cut if empty. -->\n\n"
+             + "".join(f"{line}\n" for line in (*decisions, *extra_notes)))
+    return (V7_FRONTMATTER.format(type=kind, parent=parent, covers=covers, refined=refined)
+            + description + requirements + invariants + verification + V7_REFERENCES + notes)
 
+
+def drop_decision(dim):
+    return tuple(d for d in V7_DECISIONS if f" {dim} — " not in d)
+
+
+class TestReadiness(Project):
     def config(self, **values):
         """BMad core's resolver, as `bmad setup` installs it, answering from `values`."""
         self.write("_bmad/scripts/resolve_config.py",
                    FAKE_RESOLVE_CONFIG.format(values=json.dumps(values)))
 
-    def sa7(self, text, *extra, rel=V7_LEAF_REL, globals_=()):
+    def sa7(self, text, *extra, rel=V7_LEAF_REL):
         self.write(rel, text)
-        return subprocess.run([sys.executable, SCRIPT, "--project-root", self.root, *globals_,
+        return subprocess.run([sys.executable, SCRIPT, "--project-root", self.root,
                                "check-pointers", "--story-file", self.path(rel), *extra],
                               capture_output=True, text=True,
                               env={**os.environ, **GIT_ENV}, cwd=self.root)
 
-    def test_check_pointers_on_v7_leaf(self):
-        with self.subTest("resolving: the epic's own file and an architecture section"):
-            r = self.sa7(v7_leaf(Interface_contracts=(
-                f"POST /basket.\nSpec: {V7_EPIC_FILE}#requirements\nSpec: {ARCH_REL}#order-api")))
-            self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertIn("OK check-pointers", r.stdout)
-        with self.subTest("unresolving: an anchor the epic file does not have"):
-            r = self.sa7(v7_leaf(Interface_contracts=f"x\nSpec: {V7_EPIC_FILE}#no-such-anchor"))
-            self.assertEqual(r.returncode, 2)
-            self.assertIn(f"{V7_EPIC_FILE} has no anchor #no-such-anchor", r.stderr)
-            self.assertIn("story-basket.md", r.stderr)
-        with self.subTest("unresolving: a file that does not exist"):
-            r = self.sa7(v7_leaf(Interface_contracts="x\nSpec: docs/nowhere.md#a"))
-            self.assertEqual(r.returncode, 2)
-            self.assertIn("docs/nowhere.md does not exist under the project root", r.stderr)
-        with self.subTest("Spec: none -- reason"):
-            r = self.sa7(v7_leaf(
-                Observability_requirements="Log each basket.\nSpec: none — no observability spec"))
-            self.assertEqual(r.returncode, 0, r.stderr)
-        with self.subTest("Spec: none with no reason"):
-            r = self.sa7(v7_leaf(Observability_requirements="Log it.\nSpec: none"))
-            self.assertEqual(r.returncode, 2)
-            self.assertIn("needs a reason", r.stderr)
+    def blocks(self, text, *needles, extra=()):
+        r = self.sa7(text, *extra)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        for needle in needles:
+            self.assertIn(needle, r.stderr)
+        return r
 
-    def test_missing_dimension_and_thin_leaf_block(self):
-        dims = {d: f"x\nSpec: {V7_EPIC_FILE}#requirements" for d in DIMS if d != DIMS[5]}
-        text = V7_FRONT.format(type="story") + story(dims)
-        r = self.sa7(text, "--business", "advisory")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Existing-library check: missing dimension", r.stderr)
-        r = self.sa7(V7_FRONT.format(type="story") + "# Basket\n\n## Requirements\n\n"
-                     "Verify: reload keeps the basket.\n")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("pre-provenance", r.stderr)
-
-    def test_frontmatter_is_not_read_as_a_heading(self):
-        r = self.sa7(v7_leaf())
+    def test_a_template_shaped_refined_story_passes(self):
+        r = self.sa7(v7_story())
         self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("OK check-pointers: 1 story file(s)", r.stdout)
+        self.assertEqual(r.stderr, "")
 
-    def test_a_container_is_refused(self):
-        for kind in ("program", "initiative", "epic"):
-            with self.subTest(kind):
-                r = self.sa7(v7_leaf(kind=kind))
-                self.assertEqual(r.returncode, 2)
-                self.assertIn(f"a v7 {kind} is a container", r.stderr)
+    def test_the_template_comments_count_for_nothing(self):
+        # The template's comments name `IF ... THEN`, `E0X-REQ-xx` and `Decision:`; with every
+        # real item gone they must not satisfy a dimension.
+        r = self.blocks(v7_story(requirements="\n## Requirements\n\n<!-- Include `IF ... THEN` "
+                                              "failure paths, like\n- **E01-REQ-01 — x:** IF a, "
+                                              "THEN b shall c.\n-->\n",
+                                 decisions=(), extra_notes=(
+                                     "<!--\n- Decision: Security — N/A — commented out\n-->",)),
+                        "Requirements holds no items", "Error handling", "Interfaces",
+                        "Security: no `Decision")
+        self.assertNotIn("Testability: no Verification row", r.stderr)
 
-    def test_a_pointer_outside_the_project_does_not_resolve(self):
-        outside = os.path.join(os.path.dirname(self.root), "outside.md")
-        with open(outside, "w", encoding="utf-8") as fh:
-            fh.write("# Out\n\n## Here\n\nx\n")
-        self.addCleanup(os.remove, outside)
-        r = self.sa7(v7_leaf(Interface_contracts="x\nSpec: ../outside.md#here"))
-        self.assertEqual(r.returncode, 2, r.stderr)
+    def test_error_handling_is_an_if_then_item_or_a_decided_na(self):
+        no_if = V7_REQUIREMENTS.replace("IF the basket", "WHEN the basket").replace(", THEN", ",")
+        with self.subTest("no IF … THEN item"):
+            self.blocks(v7_story(requirements=no_if), "Error handling: no `IF … THEN`")
+        with self.subTest("lower-case if/then is prose, not EARS"):
+            self.blocks(v7_story(requirements=V7_REQUIREMENTS.replace("IF the", "if the")
+                                 .replace("THEN the", "then the")), "Error handling")
+        with self.subTest("N/A with a reason"):
+            r = self.sa7(v7_story(requirements=no_if, extra_notes=(
+                "- Decision: Error handling — N/A — a read-only view with no failure path",)))
+            self.assertEqual(r.returncode, 0, r.stderr)
+        with self.subTest("a Decision line cannot name an id for it"):
+            self.blocks(v7_story(requirements=no_if, extra_notes=(
+                "- Decision: Error handling — E01-REQ-01",)), "write the `IF … THEN`")
 
-    def test_planning_root_narrows_the_catalog(self):
-        r = self.sa7(v7_leaf(), globals_=("--planning-root", self.planning))
-        self.assertEqual(r.returncode, 2)
-        self.assertIn(f"{V7_EPIC_FILE} is not in the spec index", r.stderr)
+    def test_testability_is_the_verification_table_and_verify_line(self):
+        with self.subTest("a requirement with no row"):
+            self.blocks(v7_story(verification=V7_VERIFICATION.replace(
+                "| E01-REQ-03 | A basket", "| Smoke | A basket")),
+                "Testability: no Verification row for E01-REQ-03")
+        with self.subTest("a row citing two ids proves both"):
+            ver = V7_VERIFICATION.replace("| E01-REQ-02 | Basket store stopped",
+                                          "| E01-REQ-02, E01-REQ-03 | Basket store stopped")
+            ver = "\n".join(line for line in ver.split("\n") if "basket.restored" not in line)
+            r = self.sa7(v7_story(verification=ver))
+            self.assertEqual(r.returncode, 0, r.stderr)
+        with self.subTest("no Verify: line"):
+            self.blocks(v7_story(verification=V7_VERIFICATION.split("Verify:")[0]),
+                        "Testability: no `Verify:` line")
+        with self.subTest("an unfilled Verify: placeholder"):
+            self.blocks(v7_story(verification=V7_VERIFICATION.split("Verify:")[0]
+                                 + "Verify: [One concrete end-to-end check.]\n"),
+                        "Testability: no `Verify:` line")
+        with self.subTest("no Verification section"):
+            self.blocks(v7_story(verification=""), "Testability: no `## Verification` section")
+        with self.subTest("never N/A"):
+            self.blocks(v7_story(extra_notes=("- Decision: Testability — N/A — trivial",)),
+                        "Testability: the Verification table proves it")
 
-    def test_business_policy_defaults_to_code_and_mixed(self):
-        no_business = v7_leaf(business="")
-        with self.subTest("no resolver installed: the default, and a CODE ticket requires it"):
-            r = self.sa7(no_business)
-            self.assertEqual(r.returncode, 2)
-            self.assertIn("no '## Business acceptance criteria' section", r.stderr)
-        with self.subTest("a DOCS ticket under the default is advisory"):
-            r = self.sa7(no_business, "--work-type", "DOCS")
+    def test_each_decision_dimension_needs_its_line(self):
+        for dim in ("Interfaces", "Observability", "Security", "Existing library"):
+            with self.subTest(dim):
+                self.blocks(v7_story(decisions=drop_decision(dim)),
+                            f"{dim}: no `Decision: {dim} — ")
+
+    def test_a_decision_line_must_name_an_id_the_story_carries(self):
+        with self.subTest("an id the story does not have"):
+            self.blocks(v7_story(decisions=(*drop_decision("Security"),
+                                            "- Decision: Security — E01-REQ-09")),
+                        "Security: E01-REQ-09 is not a Requirements item or binding invariant")
+        with self.subTest("prose with no id"):
+            self.blocks(v7_story(decisions=(*drop_decision("Security"),
+                                            "- Decision: Security — handled by the gateway")),
+                        "Security: name the Requirements item or invariant")
+        with self.subTest("N/A without a reason"):
+            self.blocks(v7_story(decisions=(*drop_decision("Security"),
+                                            "- Decision: Security — N/A")),
+                        "Security: `N/A` needs a reason")
+        with self.subTest("an invariant from the frontmatter, several ids, case and dashes"):
+            r = self.sa7(v7_story(decisions=(
+                "- Decision: interfaces -- E01-REQ-01, E01-REQ-02 (the restore call)",
+                "- **Decision:** Observability — `E01-REQ-03`",
+                "- Decision: 2026-12-16 — Security — INV-1",
+                "- Decision: Existing library - N/A - nothing covers session restore",
+                "- Decision: keep the checkout API untouched — the user's call",
+            )))
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_business_is_the_description_and_the_traced_parent_ids(self):
+        with self.subTest("an unfilled Description"):
+            self.blocks(v7_story(description="\n## Description\n\n[1–2 outcome sentences.]\n"),
+                        "Description: missing or unfilled")
+        with self.subTest("a covered id no Requirements item cites"):
+            self.blocks(v7_story(covers="[E01-REQ-01, E01-REQ-02, E01-REQ-04]"),
+                        "Traced requirements: E01-REQ-04 is in `covers`")
+        with self.subTest("a parented story with no covers"):
+            self.blocks(v7_story(covers="[]"), "Traced requirements: `covers` names no parent")
+        with self.subTest("a standalone backlog story numbers its own requirements"):
+            req = V7_REQUIREMENTS.replace("E01-REQ-0", "REQ-0")
+            ver = V7_VERIFICATION.replace("E01-REQ-0", "REQ-0")
+            decisions = tuple(d.replace("E01-REQ-0", "REQ-0") for d in V7_DECISIONS)
+            r = self.sa7(v7_story(parent='""', covers="[]", requirements=req,
+                                  verification=ver, decisions=decisions))
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_business_policy_decides_whether_business_blocks(self):
+        thin = v7_story(description="\n## Description\n\n")
+        with self.subTest("no resolver installed: the default, and a CODE story requires it"):
+            self.blocks(thin, "Description: missing or unfilled")
+        with self.subTest("a DOCS story under the default is advisory"):
+            r = self.sa7(thin, "--work-type", "DOCS")
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("INFO ", r.stderr)
-
-    def test_business_policy_reads_the_project_config(self):
-        no_business = v7_leaf(business="")
+            self.assertIn("Description: missing", r.stderr)
         self.config(**{"modules.l3io-pm.business_ac_required": " docs , config "})
         with self.subTest("CODE is not in the configured set"):
-            r = self.sa7(no_business)
+            r = self.sa7(thin)
             self.assertEqual(r.returncode, 0, r.stderr)
         with self.subTest("CONFIG is, case and whitespace ignored"):
-            r = self.sa7(no_business, "--work-type", "CONFIG")
-            self.assertEqual(r.returncode, 2)
-            self.assertIn("Business acceptance criteria", r.stderr)
+            self.blocks(thin, "Description", extra=("--work-type", "CONFIG"))
         with self.subTest("an explicit --business wins over the config"):
-            r = self.sa7(no_business, "--work-type", "CONFIG", "--business", "advisory")
+            r = self.sa7(thin, "--work-type", "CONFIG", "--business", "advisory")
             self.assertEqual(r.returncode, 0, r.stderr)
+        with self.subTest("technical findings block whatever the policy"):
+            self.blocks(v7_story(decisions=drop_decision("Security")), "Security",
+                        extra=("--work-type", "DOCS"))
 
     def test_business_policy_with_an_unknown_work_type_halts(self):
         self.config(**{"modules.l3io-pm.business_ac_required": "CODE,BOGUS"})
-        r = self.sa7(v7_leaf())
+        r = self.sa7(v7_story())
         self.assertEqual(r.returncode, 2)
         self.assertIn("BOGUS", r.stderr)
         self.assertIn("CODE, DOCS, CONFIG, MIXED", r.stderr)
 
-    def test_work_type_belongs_to_story_file_only(self):
-        self.write(STORY_REL, full_story())
-        r = self.sa("check-pointers", "--story", self.path(STORY_REL), "--work-type", "DOCS")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("--work-type", r.stderr)
+    def test_stories_v7_does_not_yet_hold_to_full_criteria_pass(self):
+        with self.subTest("refined: false"):
+            r = self.sa7(v7_story(decisions=(), verification="",
+                                  refined="refined: false   # true once approved\n"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("unrefined", r.stderr)
+        with self.subTest("pulled bare, no refined line: built from Verify:"):
+            r = self.sa7(V7_PULLED.format(refined=""))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("pulled without refining", r.stderr)
+        with self.subTest("pulled with refine = true: refined: false"):
+            r = self.sa7(V7_PULLED.format(refined="refined: false\n"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("unrefined", r.stderr)
+        with self.subTest("pulled bare but marked refined: true is held to full criteria"):
+            self.blocks(V7_PULLED.format(refined="refined: true\n"),
+                        "Requirements holds no items", "Testability")
+        with self.subTest("the v7.0/7.1 ticket template stays valid"):
+            r = self.sa7(V7_FRONTMATTER.format(type="story", parent="epic-cart",
+                                               covers="[R1]", refined="refined: true\n")
+                         + "\n## Outcome\n\nA basket.\n\n## Requirements\n\n- R1: kept.\n\n"
+                           "## Done when\n\n- A reload keeps it.\n")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("v7.0/7.1", r.stderr)
+
+    def test_bugs_spikes_and_containers(self):
+        for kind in ("bug", "spike"):
+            with self.subTest(kind):
+                r = self.sa7(v7_story(kind=kind, decisions=()))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"a {kind} carries its template's own criteria", r.stderr)
+        for kind in ("program", "initiative", "epic"):
+            with self.subTest(kind):
+                self.blocks(v7_story(kind=kind), f"a v7 {kind} is a container")
+        with self.subTest("no frontmatter type"):
+            self.blocks("# Notes\n\nJust a file.\n", "not a v7 ticket")
+
+    def test_the_old_ac_sections_are_not_read(self):
+        old = ("\n## Business acceptance criteria\n\n### Outcome\n\nKept.\nSpec: none — x\n\n"
+               "## Technical acceptance criteria\n\n### Security considerations\n\nN/A — x\n")
+        self.blocks(v7_story(decisions=drop_decision("Security"), extra_notes=()) + old,
+                    "Security: no `Decision: Security")
+
+    def test_fenced_lines_do_not_count(self):
+        fenced = ("\n```\n- Decision: Security — N/A — inside a fence\n```\n")
+        self.blocks(v7_story(decisions=drop_decision("Security")) + fenced, "Security")
+
+    def test_the_removed_modes_are_refused(self):
+        for args in (("check-pointers", "--all"), ("check-pointers", "--story", "x.md"),
+                     ("sections", "--stories", "x.md")):
+            with self.subTest(args):
+                r = self.sa(*args)
+                self.assertEqual(r.returncode, 2, r.stdout)
 
     def test_the_check_writes_nothing(self):
         self.config(**{"modules.l3io-pm.business_ac_required": "CODE"})
-        self.write(V7_LEAF_REL, v7_leaf())
+        self.write(V7_LEAF_REL, v7_story())
 
         def snapshot():
             out = {}
@@ -763,9 +703,9 @@ class TestV7Leaf(Project):
                         out[os.path.relpath(p, self.root)] = fh.read()
             return out
         before = snapshot()
-        for text in (v7_leaf(), v7_leaf(business=""), v7_leaf(Interface_contracts="x")):
+        for text in (v7_story(), v7_story(decisions=()), V7_PULLED.format(refined="")):
             self.sa7(text)
-            self.write(V7_LEAF_REL, v7_leaf())
+            self.write(V7_LEAF_REL, v7_story())
         self.assertEqual(snapshot(), before)
 
 

@@ -9,7 +9,7 @@ Tests for the readiness checks l3io wires into BMad v7's Sofia, `bmad-agent-po`
   uv run tests/l3io-pm/test-readiness-checks.py
 
 Our checks are entries in Sofia's `workflow.checks.ticket` and `workflow.checks.set` lists,
-which render inside the sections her validate subagents run (validate-checks.md:30-47), plus a
+which render inside the sections her validate subagents run (validate-checks.md:18-41 at v7.2.1), plus a
 `persistent_facts` file so REFINE writes to the dimensions the check enforces. As in
 test-sofia-hooks.py, each case takes the commands out of the shipped `assets/wire-in.toml`,
 fills the slots the prose asks the agent to fill, and runs them in a git-initialised v7 project
@@ -44,10 +44,6 @@ FACT = "file:{project-root}/_bmad/l3io-pm/scripts/facts/ac-dimensions.md"
 INSTALLED = "{project-root}/_bmad/l3io-pm/scripts/"
 BMAD_PATH_RE = re.compile(r"_bmad/[^\s`'\")]+")
 
-DIMS = ("Interface contracts", "Error and edge case handling", "Observability requirements",
-        "Security considerations", "Testability approach", "Existing-library check")
-
-
 def declared():
     """Every script l3io-pm's skills declare: `bmad setup` installs each skill's list into the
     one `_bmad/l3io-pm/scripts/`."""
@@ -57,17 +53,20 @@ def declared():
     return out
 
 
-def leaf(epic_rel, technical=True):
-    """A refined v7 story whose every dimension points at its epic's own file."""
-    front = ('---\nid: 1\ntype: story\ntitle: "Basket"\nparent: epic-cart\nrefined: true\n'
-             "hitl: false\nrisk: low\n---\n\n# Basket\n\n## Description\n\nA basket.\n\n")
-    business = ("## Business acceptance criteria\n\n### Outcome\n\nShoppers keep a basket.\n"
-                f"Spec: {epic_rel}#outcome\n\n### Non-goals\n\nNo wish list.\n\n")
-    if not technical:
-        return front + business + "## Requirements\n\nVerify: reload keeps the basket.\n"
-    tac = "## Technical acceptance criteria\n\n" + "".join(
-        f"### {d}\n\nContent for {d}.\nSpec: {epic_rel}#outcome\n\n" for d in DIMS)
-    return front + business + tac
+def leaf(complete=True):
+    """A refined story in v7.2.1's story template, every readiness dimension covered."""
+    front = ('---\nid: 1\ntype: story\ntitle: "Basket"\nparent: epic-cart\n'
+             "covers: [E01-REQ-01]\nrefined: true\nhitl: false\nrisk: low\n---\n\n# Basket\n\n"
+             "## Description\n\nShoppers keep a basket across a reload.\n\n"
+             "## Requirements\n\n- **E01-REQ-01 — Store down:** IF the basket store is "
+             "unreachable, THEN the cart service shall show an empty basket.\n\n")
+    if not complete:
+        return front
+    return (front + "## Verification\n\n| Case / ID | Input / Condition | Expected Observable "
+            "Output | Check Method |\n| --- | --- | --- | --- |\n| E01-REQ-01 | Store stopped | "
+            "Empty basket | Negative test |\n\nVerify: stop the store and reload.\n\n## Notes\n\n"
+            + "".join(f"- Decision: {d} — N/A — a fixture\n"
+                      for d in ("Interfaces", "Observability", "Security", "Existing library")))
 
 
 class TestReadinessEntries(unittest.TestCase):
@@ -158,23 +157,18 @@ class TestReadinessChecks(sh.SofiaProject):
         return cmd
 
     def test_ticket_check_passes_a_ready_leaf_and_writes_nothing(self):
-        self.commit_leaf(leaf(str(self.epic_file.relative_to(self.root))))
+        self.commit_leaf(leaf())
         r = self.sh(self.ticket_check())
         self.assertIn("OK check-pointers", r.stdout)
         self.assertEqual(self.porcelain(), "", "the ticket check wrote into the tree")
 
     def test_ticket_check_finds_a_thin_leaf_and_writes_nothing(self):
-        self.commit_leaf(leaf(str(self.epic_file.relative_to(self.root)), technical=False))
+        self.commit_leaf(leaf(complete=False))
         r = self.sh(self.ticket_check(), expect=2)
         self.assertIn("story-basket.md", r.stderr)
-        self.assertIn("Technical acceptance criteria", r.stderr)
+        self.assertIn("Testability: no `## Verification` section", r.stderr)
+        self.assertIn("Security: no `Decision: Security", r.stderr)
         self.assertEqual(self.porcelain(), "", "the ticket check wrote into the tree")
-
-    def test_ticket_check_finds_a_dangling_pointer(self):
-        rel = str(self.epic_file.relative_to(self.root))
-        self.commit_leaf(leaf(rel).replace(f"{rel}#outcome", f"{rel}#gone", 1))
-        r = self.sh(self.ticket_check(), expect=2)
-        self.assertIn("has no anchor #gone", r.stderr)
 
     def test_set_check_names_unestimated_entries_and_writes_nothing(self):
         r = self.sh(self.set_check(), expect=1)

@@ -504,10 +504,12 @@ commit nothing.
 **Readiness runs inside Sofia's validate.** `/l3io-doctor wire` appends one entry to her
 `workflow.checks.ticket` list and one to `workflow.checks.set`, so her own check subagents run
 them and her findings sort ours. The Ticket check runs `spec-align.py check-pointers
---story-file <leaf>` from `{project-root}/_bmad/l3io-pm/scripts/`: the business and six
-technical AC dimensions, each with a resolving `Spec:` line, a pointer resolving against the
-markdown file it names under the project root, and the business section required per
-`modules.l3io-pm.business_ac_required` for the `--work-type` given. The Set check runs
+--story-file <leaf>` from `{project-root}/_bmad/l3io-pm/scripts/`: the two business and six
+technical readiness dimensions, read from the story's own v7 template sections (Description,
+Requirements, Invariants & Boundaries, Verification, and `Decision:` lines in Notes), with the
+business ones blocking per `modules.l3io-pm.business_ac_required` for the `--work-type` given.
+It writes no section of its own into a story, and skips one v7 does not yet hold to full
+criteria (`refined: false`, pulled bare, a bug or a spike). The Set check runs
 `estimate-entries --check`, which lists every entry with neither our estimate nor a hand-set
 one. Both only read. A `persistent_facts` entry names the installed
 `facts/ac-dimensions.md`, so REFINE writes the dimensions the Ticket check enforces.

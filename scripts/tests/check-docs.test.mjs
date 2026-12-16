@@ -445,7 +445,7 @@ test("check 13: a renamed dimension in the canonical ac-dimensions layout is cau
   const root = fixture(t);
   const rel = "skills/_shared/ac-dimensions.md";
   const text = fs.readFileSync(path.join(root, rel), "utf8");
-  write(root, rel, text.replace("### Testability approach", "### Test approach"));
+  write(root, rel, text.replace("### Testability\n", "### Test approach\n"));
   const r = await run(root);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /dimensions differ/);
@@ -455,10 +455,20 @@ test("check 13 scope: an ac-dimensions reference that lost its layout block is c
   const root = fixture(t);
   const rel = "skills/_shared/ac-dimensions.md";
   const text = fs.readFileSync(path.join(root, rel), "utf8");
-  write(root, rel, text.replace(/^\s*## Technical acceptance criteria\s*$/gm, ""));
+  write(root, rel, text.replace(/^\s*## Technical dimensions\s*$/gm, ""));
   const r = await run(root);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /no '## Technical acceptance criteria' layout block/);
+  assert.match(r.stderr, /no '## Technical dimensions' layout block/);
+});
+
+test("check 13: a Decision line renamed in the canonical ac-dimensions block is caught", async (t) => {
+  const root = fixture(t);
+  const rel = "skills/_shared/ac-dimensions.md";
+  const text = fs.readFileSync(path.join(root, rel), "utf8");
+  write(root, rel, text.replace("- Decision: Security — <id>", "- Decision: Safety — <id>"));
+  const r = await run(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /DECISION_DIMENSIONS is \[Interfaces, Observability, Security, Existing library\]/);
 });
 
 test("check 14: the old ADR home in a new directory is caught", async (t) => {
