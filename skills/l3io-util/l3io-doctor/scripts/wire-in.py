@@ -30,6 +30,14 @@ and merges arrays of tables by `code`, else `id`, when every item carries that f
   scalar  a single-slot string hook (`on_complete`, `tickets_after`). Set only when the key
           is absent or empty; any other team value is a refusal naming both values.
 
+A release that rewords an entry
+-------------------------------
+The ledger records the value each entry last wrote. When the team file still holds that
+value and the shipped one has changed, wire replaces it in place and reports `updated`: a
+scalar would otherwise read as a team value and be refused, and a list value would be
+appended beside the old one, so the host ran both. A value the team has edited since is
+theirs, and is left as the kinds above say.
+
 Entries that call a module's script
 -----------------------------------
 An entry carrying `requires = "<module>"` runs a script that module's `bmad setup` installs
@@ -395,6 +403,12 @@ def apply_entry(doc, e: dict, rec: dict | None, rules=()) -> tuple[str, str, dic
             return "refused", f"{dotted} is not an array of tables", None
         for item in current or []:
             if isinstance(item, (Table, dict)) and plain(item.get(e["field"])) == e["ident"]:
+                if mine and plain(item) == mine["value"] != e["value"]:
+                    item.clear()
+                    for k, v in e["value"].items():
+                        item[k] = v
+                    return "updated", f"{dotted} {e['field']}={e['ident']}", {
+                        **mine, "value": e["value"]}
                 if mine:
                     return "already", f"{dotted} {e['field']}={e['ident']}", None
                 return ("yielded", (f"{dotted} already holds a team entry with "
@@ -406,11 +420,17 @@ def apply_entry(doc, e: dict, rec: dict | None, rules=()) -> tuple[str, str, dic
             if mine:
                 return "already", f"{dotted} holds {e['value']!r}", None
             return "present", f"{dotted} already holds {e['value']!r} (the team's)", None
+        if mine and current is not None and mine["value"] in plain(current):
+            current[plain(current).index(mine["value"])] = e["value"]
+            return "updated", f"{dotted} holds {e['value']!r}", {**mine, "value": e["value"]}
     else:
         if have == e["value"]:
             if mine:
                 return "already", f"{dotted} = {e['value']!r}", None
             return "present", f"{dotted} already = {e['value']!r} (the team's)", None
+        if mine and have == mine["value"]:
+            parent[leaf] = e["value"]
+            return "updated", f"{dotted} = {e['value']!r}", {**mine, "value": e["value"]}
         if have is not None and have != "":
             return ("refused", (f"{dotted} is already set by the team to {have!r}; l3io "
                                 f"wants {e['value']!r}. A single-value hook holds one value -- "

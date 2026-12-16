@@ -206,6 +206,63 @@ class TestWireIn(Base):
         self.assertEqual(review.read_bytes(), team.encode("utf-8"))
 
 
+class TestUpgrade(Base):
+    """A release that rewords a hook. Found by R3 at v7.2.1: re-running wire after an upgrade
+    refused l3io's own earlier `on_complete` as a team value, and appended a reworded list
+    value beside the old one, so the host ran both."""
+
+    def upgrade(self, old, new):
+        self.entries.write_text(ENTRIES.replace(old, new), encoding="utf-8")
+
+    def test_a_reworded_scalar_hook_replaces_our_earlier_value(self):
+        self.run_cli("wire")
+        self.upgrade("Run the l3io capture.", "Run the l3io capture, v2.")
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("updated", out)
+        build = self.root / "_bmad" / "custom" / "bmad-build.toml"
+        self.assertEqual(tomllib.loads(build.read_text())["workflow"]["on_complete"],
+                         "Run the l3io capture, v2.")
+
+    def test_a_reworded_list_value_replaces_ours_rather_than_adding_a_second(self):
+        self.run_cli("wire")
+        self.upgrade("docs/l3io-facts.md", "docs/l3io-facts-v2.md")
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        review = self.root / "_bmad" / "custom" / "bmad-review.toml"
+        facts = tomllib.loads(review.read_text())["workflow"]["persistent_facts"]
+        self.assertEqual(facts, ["file:{project-root}/docs/l3io-facts-v2.md"])
+
+    def test_a_reworded_keyed_entry_replaces_ours(self):
+        self.run_cli("wire")
+        self.upgrade('instruction = "Look."', 'instruction = "Look harder."')
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 0, out + err)
+        review = self.root / "_bmad" / "custom" / "bmad-review.toml"
+        lenses = tomllib.loads(review.read_text())["workflow"]["lenses"]
+        self.assertEqual([x["instruction"] for x in lenses], ["Look harder."])
+
+    def test_unwire_after_an_upgrade_restores_the_bytes_before_the_first_wire(self):
+        self.team("bmad-review", TEAM_REVIEW)
+        before = self.snapshot()
+        self.run_cli("wire")
+        self.upgrade("Run the l3io capture.", "Run the l3io capture, v2.")
+        self.upgrade("docs/l3io-facts.md", "docs/l3io-facts-v2.md")
+        self.run_cli("wire")
+        code, out, err = self.run_cli("unwire")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_a_team_edit_of_our_scalar_is_still_refused(self):
+        self.run_cli("wire")
+        build = self.root / "_bmad" / "custom" / "bmad-build.toml"
+        build.write_text('[workflow]\non_complete = "The team rewrote it."\n', encoding="utf-8")
+        self.upgrade("Run the l3io capture.", "Run the l3io capture, v2.")
+        code, out, err = self.run_cli("wire")
+        self.assertEqual(code, 3, out + err)
+        self.assertIn("The team rewrote it.", build.read_text())
+
+
 class TestWireInEdges(Base):
     def test_created_file_is_deleted_by_unwire(self):
         review = self.root / "_bmad" / "custom" / "bmad-review.toml"

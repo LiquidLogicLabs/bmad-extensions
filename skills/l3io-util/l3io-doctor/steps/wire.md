@@ -68,7 +68,8 @@ lenses only read.
 ## 2. Report
 
 Print the output as-is. Each line is one entry: `applied`, `already` (ours, from an
-earlier run), `present` (the team already holds the same value), `yielded` (the team holds
+earlier run), `updated` (ours from an earlier run, reworded by this release and replaced in
+place), `present` (the team already holds the same value), `yielded` (the team holds
 an entry with the same `code`/`id` — the team's wins and ours is not added), `skipped` (the
 module it calls is not set up: suggest `bmad setup <module>`, then `wire` again), or
 `refused`.
