@@ -73,9 +73,10 @@ back to rework. Only phases whose dependencies moved go back. The citations to r
       (it reads the pin from `fetch-bmad-tool.mjs`). Exit 0, no `FAIL`.
 - [ ] **R1** each module installs with `npx skills add <owner>/<repo>/skills/<code>` (from GitHub, not a local path); `bmad setup <code>` asks our questions; `bmad status` reports 4.0.0 (after the release bump — re-check post-release).
 - [ ] **R2** `npm run check:bmod` green at the GA pin.
-- [ ] **R3** the manual session — section 4.
+- [x] **R3** the manual session — section 4. Passed at v7.2.1 on 2026-12-16:
+      `docs/superpowers/notes/2026-12-16-r3-v7.2.1-transcript.md`.
 - [ ] **R4** on a tracker store, no status written with `tickets.py mark`; readiness runs `mirror` before `next --synced`.
-- [ ] **R5** run the migration engine on a project **method's GA migration actually produced**: take a real 3.x-shaped project (sharded tree with estimates, actuals, calibration, events, ADR register), run `bmad migrate` in a live agent session so method's `migration-1` moves it, then run `bmad migrate` again for ours. Verify calibration, events, ADR register, estimates and actuals byte-for-byte or datum-for-datum, the source kept until verify, and `.legacy` only after. `tests/l3io-doctor/test-engine.py` proves this only on synthetic trees; this is its first run on a real one.
+- [x] **R5** run the migration engine on a project **method's GA migration actually produced**: take a real 3.x-shaped project (sharded tree with estimates, actuals, calibration, events, ADR register), run `bmad migrate` in a live agent session so method's `migration-1` moves it, then run `bmad migrate` again for ours. Verify calibration, events, ADR register, estimates and actuals byte-for-byte or datum-for-datum, the source kept until verify, and `.legacy` only after. `tests/l3io-doctor/test-engine.py` proves this only on synthetic trees; this is its first run on a real one. Passed at v7.2.1 on 2026-12-16, after one engine fix (`b3890052`): `docs/superpowers/notes/2026-12-16-r5-v7.2.1-migration.md`.
 - [ ] **R6** all eleven lenses resolve in merged `bmad-review` and `bmad-code-review`, and render in `bmad-build`/`bmad-build-auto` with `--set workflow.review=thorough` (smoke covers it).
 - [ ] **R7** no shipped file reads `user_name`, `communication_language`, `document_output_language` or a bare `output_folder` (check 39 and the R7 test).
 - [ ] **R8** every retired name in a `retired.toml`; `bmad setup` offers to delete them on a project that has them installed.
@@ -86,13 +87,13 @@ back to rework. Only phases whose dependencies moved go back. The citations to r
 R3 passed at the `e435a22` pin on 2026-11-18 (`2026-11-17-phase-4-r3-transcript.md`); at GA it
 is re-run, and the result is recorded as a dated successor.
 
-- [ ] Follow `docs/superpowers/notes/2026-11-17-phase-4-r3-procedure.md` on the GA fixture (set
+- [x] Follow `docs/superpowers/notes/2026-11-17-phase-4-r3-procedure.md` on the GA fixture (set
       its pin to the GA sha). One epic planned in Sofia, built by `/l3io-execute`, closed by
       `bmad-retrospective`; all five metrics read back as estimate and actual; no `l3io-`
       command typed except `l3io-execute`.
-- [ ] Record the transcript and read-back as `2026-11-17-phase-4-r3-transcript.md` beside the
-      procedure (or a dated successor).
-- [ ] Watch for what no gate proves (task 4.7 report): the separate agent session per epic, CHECKPOINT resumption, the merge and the worktree cleanup.
+- [x] Record the transcript and read-back as `2026-11-17-phase-4-r3-transcript.md` beside the
+      procedure (or a dated successor). Recorded as `2026-12-16-r3-v7.2.1-transcript.md`.
+- [ ] Watch for what no gate proves (task 4.7 report): the separate agent session per epic, CHECKPOINT resumption, the merge and the worktree cleanup. The v7.2.1 run observed the session per epic, the merge and the cleanup (its "The epic worktree (D3)" section); CHECKPOINT resumption was not exercised.
 
 ## 5. Branches and CI
 
