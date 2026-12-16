@@ -125,7 +125,7 @@ class Base(unittest.TestCase):
         return root
 
     def _v7_tree(self, names=(), layout="skills", tool=".claude",
-                 modules=(("core-tools", "6.13.0-next"), ("method", "6.13.0-next")),
+                 modules=(("core-tools", "7.2.1"), ("method", "7.2.1")),
                  set_up=True, bad_record=None):
         """A project root shaped like a v7 install: no _bmad/_config/ at all.
 
@@ -1000,17 +1000,17 @@ class TestGeneration(Base):
     def test_read_v7_modules_returns_codes_and_uniform_version(self):
         root = self._v7_tree()
         version, codes, versions = self._mod().read_v7_modules(root)
-        self.assertEqual(version, "6.13.0-next")
+        self.assertEqual(version, "7.2.1")
         self.assertEqual(codes, ["core-tools", "method"])
-        self.assertEqual(versions["method"], "6.13.0-next")
+        self.assertEqual(versions["method"], "7.2.1")
 
     def test_mixed_versions_report_none_not_one_of_them(self):
         """A mixed install is a real state. Reporting one record's version as THE version
         would hide it behind a number that looks authoritative."""
-        root = self._v7_tree(modules=(("core-tools", "6.13.0-next"), ("method", "6.14.0")))
+        root = self._v7_tree(modules=(("core-tools", "7.2.1"), ("method", "7.3.0")))
         version, codes, versions = self._mod().read_v7_modules(root)
         self.assertIsNone(version)
-        self.assertEqual(sorted(versions.values()), ["6.13.0-next", "6.14.0"])
+        self.assertEqual(sorted(versions.values()), ["7.2.1", "7.3.0"])
 
     def test_skill_level_bmod_toml_is_not_a_module(self):
         """A member skill's bmod.toml carries [skill], not [bmod]. Counting it would report
@@ -1030,7 +1030,7 @@ class TestGeneration(Base):
         root = self._v7_tree(bad_record="[bmod\ncode = ")
         version, codes, _versions = self._mod().read_v7_modules(root)
         self.assertEqual(codes, ["core-tools", "method"])
-        self.assertEqual(version, "6.13.0-next")
+        self.assertEqual(version, "7.2.1")
 
     def test_bmod_table_that_is_not_a_table_is_skipped(self):
         root = self._v7_tree(bad_record='bmod = "not-a-table"\n')
@@ -1044,7 +1044,7 @@ class TestGeneration(Base):
     def test_unversioned_record_forces_no_uniform_version(self):
         """A record with no version is a mix, not a record to ignore: the others' number
         would otherwise be reported with confidence over an install it does not describe."""
-        root = self._v7_tree(modules=(("core-tools", "6.13.0-next"),))
+        root = self._v7_tree(modules=(("core-tools", "7.2.1"),))
         d = os.path.join(root, ".claude", "skills", "bmod-method")
         os.makedirs(d)
         pathlib.Path(d, "bmod.toml").write_text('[bmod]\ncode = "method"\n', encoding="utf-8")
@@ -1061,7 +1061,7 @@ class TestGeneration(Base):
         mod = self._mod()
         version, codes, _versions = mod.read_v7_modules(root)
         self.assertEqual(codes, ["core-tools", "method"])
-        self.assertEqual(version, "6.13.0-next")
+        self.assertEqual(version, "7.2.1")
         self.assertTrue(mod.find_bmod_record(root).endswith(
             os.path.join("bmod-core-tools", "bmod.toml")))
 
@@ -1118,7 +1118,7 @@ class TestV7Verify(Base):
         inv = self._inv([{"name": "a-one", "status": "required"}])
         root = self._v7_tree(["a-one"])
         _code, out = self.run_cli(["verify", "--project-root", root, "--inventory", inv])
-        self.assertIn("BMad v7 6.13.0-next", out)
+        self.assertIn("BMad v7 7.2.1", out)
         self.assertIn("core-tools", out)
         self.assertIn("NOTE", out)
 
@@ -1140,7 +1140,7 @@ class TestV7Verify(Base):
                                    "--inventory", inv, "--format", "json"])
         data = json.loads(out)
         self.assertEqual(data["bmad_generation"], "v7")
-        self.assertEqual(data["bmad_version"], "6.13.0-next")
+        self.assertEqual(data["bmad_version"], "7.2.1")
         self.assertIsNone(data["shims_installed"])
         self.assertIsNone(data["shipped_skills"])
         self.assertEqual(data["status_contradictions"], [])

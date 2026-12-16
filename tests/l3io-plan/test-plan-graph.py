@@ -187,7 +187,7 @@ class TestWaves(unittest.TestCase):
 
     def test_gates_lists_epics_a_later_wave_waits_on(self):
         # Only an epic's closure (`done`) can gate: epic-checkout.md's `after: [epic-cart]`
-        # waits for the cart epic to be done (tickets.py classify, :581-606). epic-platform is
+        # waits for the cart epic to be done (tickets.py classify, :683-705). epic-platform is
         # waited on only through entries and a declaration, which a `built` ticket satisfies,
         # so it is not a gate.
         r = pg.waves(recorded("shop"))

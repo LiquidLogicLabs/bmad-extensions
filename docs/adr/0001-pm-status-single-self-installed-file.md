@@ -142,6 +142,7 @@ without recording what it is healing *from*.** The answer, found while evaluatin
 |---|---|
 | 6.12.4 | `tools/installer/core/installer.js`, `_installSharedScripts()`: `await fs.remove(paths.scriptsDir)` then `ensureDir`, then copies `src/scripts/*`. BMad's own comment: *"Wipes the destination first so files removed or renamed in source don't linger and get recorded as installed."* |
 | 7 preview (`61e01f8`) | `skills/bmad/scripts/setup.py`, `ensure_scripts()`: `tree_matches` is exact equality, so any foreign file marks the tree stale; repair is `shutil.rmtree(dest)` then recreate from the declared tree. |
+| 7.2.1 (`5b9138e6`) | `skills/core-tools/bmad/scripts/setup.py`, `ensure_scripts()` (:2776): `tree_matches` (:2341) is still exact; the tree is built beside the target and swapped in (`build_beside`/`replace_dir`, :2696-2740). `_bmad/scripts/` itself is now an allowlist (`SHARED_SCRIPTS`, :188), so `setup.py` is no longer installed there. Re-read 2026-12-16; `smoke:install` confirms a planted 3.x copy is removed. |
 
 Read from source at both pins; not executed — there is no v7 release to test against.
 

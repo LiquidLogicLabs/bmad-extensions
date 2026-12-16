@@ -78,8 +78,8 @@ BLOCKED: merging l3io/{slug} into {base} conflicts: <the paths>
 
 `{run_plan}.gates` lists the epics a later wave waits on for **closure**: a ticket's or an epic
 file's own `after` names them, and `tickets.py` holds the dependent until the epic container
-itself reads `done` (`tickets.py:584-590`). A container's status is Sofia's to set, on the
-user's confirmation (`board.md`, Status). An epic that a later wave only follows, through an
+itself reads `done` (`classify`, `tickets.py:683-705` at v7.2.1). A container's status is
+Sofia's to set, on the user's confirmation (`board.md`, Status). An epic that a later wave only follows, through an
 `[[epic]] after` declaration, gates nothing: its tickets being built is all the next wave
 needs, and the run goes straight on.
 

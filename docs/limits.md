@@ -11,9 +11,12 @@ concurrently up to `max_parallel_subagents` (default 4). The settings `parallel_
 `parallel_ceiling` and `safe_batch_size` appear in design material but are **not implemented** —
 they describe an intended adaptive model, not current behaviour.
 
-**Parallel epics need a committed `_bmad/`.** Each epic of a wave runs in its own git worktree,
-and a worktree of a project that does not commit `_bmad/` has no runnable v7 skills. In that
-case `dispatch-plan.py` runs epics one at a time in the main checkout and says why (ADR-0022).
+**Parallel epics need `_bmad/` committed or ignored, and a committed ticket store.** Each epic
+of a wave runs in its own git worktree, seeded with an untracked copy of the main checkout's
+ignored `_bmad/` files. A `_bmad/` file that is neither committed nor ignored would make that
+copy a change the build refuses, and a worktree holds no tickets the base branch does not
+commit; in either case `dispatch-plan.py` runs epics one at a time in the main checkout and says
+why (ADR-0022).
 
 **Parallel epics get no source-file independence check.** Each epic has its own worktree and
 branch, so builds never see each other's edits, but nothing verifies that two epics will not
@@ -37,15 +40,19 @@ is a hard error, not a silent fallback to the permissive default.
 
 ## What the gates check, and what they don't
 
-**The technical-AC check checks coverage, not correctness.** It runs inside Sofia's validate and
-verifies that each of the six dimensions is filled or explicitly marked `N/A` with a reason, and
-that each carries a `Spec:` pointer that resolves. It does not judge whether the criteria are
-*technically right*. That is what `bmad-build-auto`'s review is for.
+**The readiness check checks coverage, not correctness.** It runs inside Sofia's validate and
+reads each refined story's own v7.2.1 template sections: a Description and the parent ids its
+Requirements cite, an `IF … THEN` requirement, a Verification row per requirement, and a Notes
+`Decision:` line — or `N/A — <reason>` — for interfaces, observability, security and the
+existing-library check. It does not judge whether those are *technically right*. That is what
+`bmad-build-auto`'s review is for.
 
-**No epic architecture gate runs on a v7 run yet.** The 3.x gate left `l3io-execute` with its
-3.x phases, and accepted architecture departures are not written back to the specs. Both are
-re-homed in a later phase: the gate on `bmad-architecture`, the spec sync beside
-`bmad-retrospective`'s decision records.
+**The design review is not a hard gate.** The 3.x epic architecture gate left `l3io-execute`;
+its successor is `l3io-arch`'s design review in `bmad-facilitate`'s Review, which runs at
+Standard and Thorough depth and not in a Quick (fast-mode) run. Winston's `l3io-design-review`
+menu item runs it on demand. **Accepted architecture departures are not written back to the
+specs automatically**: the retrospective records each as a spec-reconciliation action item,
+and you apply it by asking Winston to update the document.
 
 **l3io adds no review of its own.** A ticket's review is `bmad-build-auto`'s, invoked
 `thorough`; an epic's acceptance is `bmad-retrospective`'s verdict (ADR-0017).

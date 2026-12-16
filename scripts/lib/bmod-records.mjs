@@ -1,10 +1,10 @@
 // BMad v7 module records (ADR-0014): the `bmod.toml` files under skills/, and the one rewrite
 // this repository performs on them -- stamping the release version.
 //
-// Schema, from BMad's own parser at the pin e435a22 (skills/core-tools/bmad/scripts/setup.py):
-// a file holds `[bmod]`, `[skill]`, or both (parse_bmod_file). `[bmod]` carries `code`,
-// `version` and `update_source` (parse_bmod_table); `[skill]` in a member file carries `bmod`
-// (the record folder's name) and `source` (parse_skill_table). Requirements are plain names or
+// Schema, from BMad's own parser at v7.2.1 (skills/core-tools/bmad/scripts/bmod_utils.py,
+// which setup.py re-exports): a file holds `[bmod]`, `[skill]`, or both (parse_bmod_file).
+// `[bmod]` carries `code`, `version` and `update_source` (parse_bmod_table); `[skill]` in a
+// member file carries `bmod` (the record folder's name) and `source` (parse_skill_table). Requirements are plain names or
 // `{ skill, version, source }` tables (parse_requirements).
 //
 // The stamp is line-based, the same approach as upstream's `stamp_text`

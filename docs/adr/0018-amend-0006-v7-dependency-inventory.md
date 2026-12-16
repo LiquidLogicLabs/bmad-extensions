@@ -25,3 +25,14 @@ The 4.x inventory records:
 ## Consequences
 
 `bmad-deps.py` on 4.x is a v7 checker. The 6.x inventory stays with 3.x.
+
+## Amendment (2026-12-16) — re-baselined at v7.2.1
+
+The inventory is now verified against v7.2.1 (`5b9138e6`), whose records report `7.2.1`; the
+`6.13.0-next` reading above describes the preview pin only, and every module record requires
+`bmad` 7.0.0 or later. v7.2.1 also retires `bmad-architecture` (replaced by Winston,
+`bmad-agent-architect`, whose documents run in `bmad-facilitate`), `bmad-ux` (replaced by
+`bmad-agent-ux-designer`) and renames `bmad-help` to `bmad`; each is `removed` with its
+replacement. An entry whose `replaced_by` names a skill that is itself `removed` now fails
+`check:docs` check 16, so `bmad-architect`, `bmad-ux-review` and
+`bmad-check-implementation-readiness` name the skill that replaces them at v7.2.1.

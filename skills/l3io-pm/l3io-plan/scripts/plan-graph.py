@@ -113,7 +113,7 @@ def partition(plan: dict, lane_count: int) -> dict:
 # `after` (`gated_by` in the status rows). All three order the waves. They differ in what
 # releases them, and that is what `gates` reports: tickets.py meets a ticket's `after` naming
 # another ticket once that ticket is in review (`built`), but a ticket's `after` naming an EPIC,
-# and anything in an epic file's own `after`, waits for `done` (`classify`, tickets.py:581-606),
+# and anything in an epic file's own `after`, waits for `done` (`classify`, tickets.py:683-705),
 # which is written at the prerequisite epic's closure, on the user's word. A declaration alone releases nothing: it is pinned by
 # entries (`unpinned_after` says when it is not), so it orders the waves and gates nothing.
 #

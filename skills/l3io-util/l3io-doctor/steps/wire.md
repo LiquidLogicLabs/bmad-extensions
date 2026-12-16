@@ -50,7 +50,9 @@ frontmatter `template:` is one of Winston's architecture templates (`arch-spine`
 `arch-enterprise`, `solution-design`, `api-design`, `tech-evaluation`, `migration-plan`,
 `production-readiness`, `decision-record`). The design review is therefore not a hard gate:
 it runs at the depth facilitate's Review runs.
-A legacy `bmad-architecture.toml` an earlier `wire` wrote (retired at v7.2.1) is still removed by `unwire`.
+A legacy `bmad-architecture.toml` an earlier `wire` wrote (that skill retired at v7.2.1) is
+still removed by `unwire`; the health check's Check 21 (`wire-in.py stale`) names one left on
+disk, and `unwire` then `wire` moves its entries to their current hosts.
 
 Each entry names a file under `{project-root}/_bmad/<module>/scripts/`, which `bmad setup
 <module>` installs from the files that module declares, and carries `requires = "<module>"`:

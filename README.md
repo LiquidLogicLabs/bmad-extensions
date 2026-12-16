@@ -18,13 +18,13 @@ BMad v7 supplies the planning and build primitives — Sofia (`bmad-agent-po`) f
 `bmad-build-auto` for building and reviewing one, `bmad-retrospective` for judging an epic. This
 package attaches to them through their own hooks, never replacing them, and adds:
 
-- **An unattended run** — a whole initiative built in dependency-ordered waves, one git
-  worktree per epic where the project allows it, pausing only where v7 says the user decides.
+- **An unattended run** — a whole program, initiative or epic built in dependency-ordered
+  waves, one git worktree per epic, pausing only where v7 says the user decides.
 - **Estimates that learn** — every ticket and epic records an estimate *and* an actual for five
   metrics, measured by hooks on every build and retrospective, and later estimates calibrate
   from that history automatically.
-- **Readiness checks** — acceptance criteria carry pointers back to the spec sections they came
-  from, checked inside Sofia's validate.
+- **Readiness checks** — each refined story is checked, inside Sofia's validate, for the
+  outcome, error handling, verification and design decisions v7's own story template records.
 
 Short-lived subagents hand off through files on disk. That is a cost decision: a session's
 spend grows with the turns it accumulates, so many short agents beat one long one — see
@@ -84,8 +84,8 @@ l3io 4.x runs on **BMad v7**. Each of this package's four modules is a folder un
 up with v7's `bmad setup`. This is the sequence `npm run smoke:install` runs against a real v7
 project built by `tests/fixtures/v7/make-fixture.sh`.
 
-**1. A v7 project.** BMad v7's `core-tools` and `method` modules must already be installed and
-set up in the repository — `bmad-agent-po` (Sofia), `bmad-build-auto` and `bmad-retrospective`
+**1. A v7 project.** BMad v7 (7.0.0 or later; verified against v7.2.1) `core-tools` and
+`method` modules must already be installed and set up in the repository — `bmad-agent-po` (Sofia), `bmad-build-auto` and `bmad-retrospective`
 come from `method`, and `l3io-pm` dispatches to all three.
 
 **2. Add the modules.** From the project root, one `npx skills add` per module folder of a
@@ -159,10 +159,10 @@ This extension standardizes those patterns so teams can run a repeatable, audita
 | Slash command | What it does |
 |---------------|--------------|
 | `/l3io-plan` | `/l3io-plan estimate [<folder>]` estimates a v7 initiative's or epic's tickets into l3io's sidecars and rolls each epic up; Sofia's hooks run the same as she writes tickets. `/l3io-plan waves` gives the order an initiative's epics may run in and the epic closures that will pause a run. `/l3io-plan lanes` partitions the epics across developers who each have their **own clone** — it proposes which epics each lane owns, reports what the partition costs (cross-lane dependencies and lanes left idle in a wave), and shows one lane's view. One epic is one lane; lanes stay entirely off unless setup recorded `lane_count` above 1. Shaping the plan itself is Sofia's: REFINE, REPLAN and BOARD |
-| `/l3io-execute` | Build a BMad v7 initiative or epic unattended: one `bmad-build-auto` run per ticket, invoked `thorough`, in the wave order `plan-graph.py` gives; each epic closed with `bmad-retrospective -H`, its tickets marked `done` on an accepted verdict, and merged. It adds no review or fix loop of its own — those are `bmad-build-auto`'s — and it stops for you at every epic a later wave waits on. Each epic runs on its own branch, in its own git worktree when your project commits `_bmad/`, and one at a time otherwise |
+| `/l3io-execute` | Build a BMad v7 program, initiative or epic unattended: one `bmad-build-auto` run per ticket, invoked `thorough`, in the wave order `plan-graph.py` gives; each epic closed with `bmad-retrospective -H`, its tickets marked `done` on an accepted verdict, and merged. It adds no review or fix loop of its own — those are `bmad-build-auto`'s — and it stops for you at every epic a later wave waits on. Each epic runs on its own branch in its own git worktree, seeded with an untracked copy of `_bmad/` when your project ignores it; it runs one at a time in the main checkout only when a `_bmad/` file is neither committed nor ignored, or the ticket store is not committed |
 | `/l3io-sec-redteam` | Adversarial security review through five threat lenses — external attacker, malicious insider, chaos engineer, abusive legitimate user, and design/architecture red team — with AI poisoning cross-cut and live cloud/platform best practices research. The same six viewpoints run as lenses in `bmad-review` and every thorough code review once `/l3io-doctor wire` has run |
-| `/l3io-doctor` | **Run without arguments** for a project health check — scans for all known issues (l3io 3.x data awaiting `bmad migrate`, untracked debt markers, AI instruction references, ADRs left in the old per-epic home, story spec pointers, spec-index freshness, BMad dependency resolution, `pm_status` version skew, and initiative progress) and proposes the right actions in order with a single confirmation. Or pass a keyword to skip directly to a specific mode. **The following is a selection, not the full set** — `/l3io-doctor help` prints every keyword, and [`docs/l3io-util-reference.md`](docs/l3io-util-reference.md) documents each one: `check` (read-only diagnostic only), `stats` (progress dashboard over a v7 initiative), `backlog` / `issues` (aliases for `stats` that always print the per-item backlog table), `check-deps` (verify the BMad skills this package dispatches resolve here), `wire` / `unwire` (attach or detach l3io's hooks), `harvest-debt` (sweep for `bmad-defer:` markers), `migrate-adrs` (move ADRs from the old per-epic home to `docs/adr/`), `triage` (audit v7's ticket tree and backlog, and propose to Sofia what to close), `clean-legacy` (remove migration backups) |
-| `/l3io-arch-review` | Apply engineering standards in one of three modes: **design** (hands you to `bmad-architecture`, which carries the guardrails once wired), **review** (runs `bmad-review` with the five engineering lenses on a design/component/diff → severity-graded findings, with a BLOCKER/MAJOR gate), or **decision** (weigh options against the standards and record an ADR). Auto-detects the stack and loads the matching overlay (Python, Node.js, .NET, GitHub Actions). `/l3io-doctor wire` applies it automatically: guardrails and a design review in `bmad-architecture`, five engineering lenses in `bmad-review` and every thorough code review |
+| `/l3io-doctor` | **Run without arguments** for a project health check — scans for all known issues (l3io 3.x data awaiting `bmad migrate`, untracked debt markers, AI instruction references, ADRs left in the old per-epic home, spec-index freshness, BMad dependency resolution, `pm_status` version skew, initiative progress, and wiring left on a skill BMad retired) and proposes the right actions in order with a single confirmation. Or pass a keyword to skip directly to a specific mode. **The following is a selection, not the full set** — `/l3io-doctor help` prints every keyword, and [`docs/l3io-util-reference.md`](docs/l3io-util-reference.md) documents each one: `check` (read-only diagnostic only), `stats` (progress dashboard over a v7 initiative), `backlog` / `issues` (aliases for `stats` that always print the per-item backlog table), `check-deps` (verify the BMad skills this package dispatches resolve here), `wire` / `unwire` (attach or detach l3io's hooks), `harvest-debt` (sweep for `bmad-defer:` markers), `migrate-adrs` (move ADRs from the old per-epic home to `docs/adr/`), `triage` (audit v7's ticket tree and backlog, and propose to Sofia what to close), `clean-legacy` (remove migration backups) |
+| `/l3io-arch-review` | Apply engineering standards in one of three modes: **design** (hands you to Winston, `bmad-agent-architect`, whose architecture documents run in `bmad-facilitate`, which carries the guardrails once wired), **review** (runs `bmad-review` with the five engineering lenses on a design/component/diff → severity-graded findings, with a BLOCKER/MAJOR gate), or **decision** (weigh options against the standards and record an ADR). Auto-detects the stack and loads the matching overlay (Python, Node.js, .NET, GitHub Actions). `/l3io-doctor wire` applies it automatically: guardrails and a design review in `bmad-facilitate` for architecture documents, the core standards and an `l3io-design-review` menu item on Winston, five engineering lenses in `bmad-review` and every thorough code review |
 
 ## Context Boundary Rule
 
@@ -174,7 +174,7 @@ Fresh context means better focus, no context window exhaustion, and restartable 
 
 Epics of one wave run in parallel only where that is safe.
 
-- `max_parallel_subagents = 4` (default, in `l3io-execute`'s `customize.toml`) — bounds how many epics of one wave build at once, each in its own git worktree; tickets within an epic are always sequential, and a project that does not commit `_bmad/` runs one epic at a time
+- `max_parallel_subagents = 4` (default, in `l3io-execute`'s `customize.toml`) — bounds how many epics of one wave build at once, each in its own git worktree (seeded with an untracked copy of an ignored `_bmad/`); tickets within an epic are always sequential, and a project with a `_bmad/` file neither committed nor ignored, or an uncommitted ticket store, runs one epic at a time
 - waves follow v7's own `after` declarations; the run pauses for the user at every epic a later wave waits on for closure
 
 ## Cost Model
@@ -201,7 +201,7 @@ On BMad v7 the work-item tree is v7's — initiatives, epics, tickets, plans —
 none of it. l3io's own records are TOML sidecars beside it:
 
 - `<initiative>/tickets/l3io.toml` — each epic's lane
-- `<initiative>/tickets/epic-<slug>/tickets/l3io.toml` — each entry's class and estimate; the epic's estimate, actual, closure and retrospective verdict
+- `<initiative>/tickets/epic-<slug>/tickets/l3io.toml` (or `epic-<slug>/tickets/l3io.toml` for a standalone top-level epic) — each entry's class and estimate; the epic's estimate, actual, closure and retrospective verdict
 - `<stem>-plan.l3io.toml` beside each v7 plan — the ticket's actual, test runs and build brackets
 - `{output_folder}/l3io/` in the main checkout — the event log, calibration file and ADR register, shared by every worktree
 

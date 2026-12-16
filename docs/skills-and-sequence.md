@@ -41,8 +41,10 @@ already fixed).
 This is the only module with **no runtime dependency on the others**; it works on a project
 that uses none of the rest. It applies an engineering-standards charter in three modes: design
 guardrails for a new project, review of an existing design or diff, and decision support that
-records an ADR. Its standards can be wired into core `bmad-architecture` and
-`bmad-code-review` through `bmad-customize`, so they apply during v7's own design and review.
+records an ADR. `/l3io-doctor wire` puts its standards and design review into
+`bmad-facilitate` for architecture documents, gives Winston (`bmad-agent-architect`) the core
+standards and an `l3io-design-review` menu item, and adds its lenses to `bmad-review` and every
+thorough code review, so they apply during v7's own design and review.
 
 ### `l3io-plan` — estimates, order and ownership
 
@@ -66,19 +68,20 @@ do not wait on each other; it says nothing about whether both rewrite the same m
 
 ### `l3io-execute` — the unattended run
 
-v7 builds one ticket per `bmad-build-auto` run. `l3io-execute` runs a whole initiative or epic:
+v7 builds one ticket per `bmad-build-auto` run. `l3io-execute` runs a whole program, initiative or epic:
 it syncs the store, orders the epics into waves, runs one `bmad-build-auto` per ticket invoked
 `thorough`, closes each epic with `bmad-retrospective`, marks its tickets `done` on an accepted
 verdict, and merges the epic's branch. It adds no review or fix loop of its own — the build's
 review is the review (ADR-0017).
 
 Two properties explain the rest. First, each epic of a parallel wave runs in **its own worktree
-and its own agent session** when the project commits `_bmad/`, and tickets inside an epic run
+and its own agent session** (seeded with an untracked copy of `_bmad/` when the project ignores
+it), and tickets inside an epic run
 one at a time, because a build needs a clean tree. Second, it **stops where v7 says you
 decide**: a ticket's checkpoints, a rejected retrospective, and an epic a later wave waits on,
 which Sofia closes on your word.
 
-Reach for it: `/l3io-execute` for the active initiative, or name an initiative or epic folder.
+Reach for it: `/l3io-execute` for the active initiative, or name a program, initiative or epic folder.
 
 ### `l3io-sec-redteam` — the adversary you would not think to be
 

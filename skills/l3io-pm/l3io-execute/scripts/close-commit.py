@@ -6,7 +6,7 @@
 """close-commit.py -- commit what an unattended run's closing steps leave behind.
 
 `bmad-build-auto` refuses to start on a dirty tree and finishes on a clean one
-(step-01-clarify-and-route.md:60, step-04-review.md:171-174). Three writes of the run's
+(step-01-clarify-and-route.md:64, step-04-review.md:180-181). Three writes of the run's
 closing steps are nobody else's to commit, and each is committed here, path by path, so a
 user's own work in the tree is never swept into one of these commits:
 

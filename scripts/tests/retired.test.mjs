@@ -6,8 +6,8 @@
 // `validate_manifests.py` (`retired_problems`) rejects that; these tests enforce the same rule
 // here so it holds before that gate is wired in.
 //
-// Schema (setup.py `read_retired_file`/`parse_renamed`/`parse_skill_names` at the pin
-// e435a22): top-level `renamed`, a list of `{ from, to }` tables, and `removed`, a list of
+// Schema (setup.py `read_retired_file`/`parse_renamed`, bmod_utils.py `parse_skill_names`, at
+// v7.2.1): top-level `renamed`, a list of `{ from, to }` tables, and `removed`, a list of
 // skill names; both optional; a name is retired at most once across the two.
 import { test } from "node:test";
 import assert from "node:assert/strict";

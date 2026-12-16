@@ -1,7 +1,7 @@
 // BMad v7 module records (ADR-0014) -- every skill is registered, and one version is stamped
 // across every record.
 //
-// Schema at the pin e435a22 (skills/core-tools/bmad/scripts/setup.py): `[skill] bmod` names the
+// Schema at v7.2.1 (skills/core-tools/bmad/scripts/bmod_utils.py): `[skill] bmod` names the
 // record folder and `source` must equal that record's `update_source`
 // (validate_manifests.py membership_problems); a single-skill module holds `[bmod]` and `[skill]`
 // in one file; a record lists its members in `skills` unless it is the skill itself.

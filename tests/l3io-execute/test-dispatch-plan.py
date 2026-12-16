@@ -10,7 +10,7 @@ with: uv run tests/l3io-execute/test-dispatch-plan.py
 `dispatch-plan.py` turns v7's own `tickets.py status` and plan-graph.py's `waves` into the
 command plan the run follows; it never runs a build. `close-commit.py` commits what the run's
 closing steps leave behind, so the next `bmad-build-auto` starts on a clean tree
-(`step-01-clarify-and-route.md:60`).
+(`step-01-clarify-and-route.md:64`).
 
 The status JSON is the recorded `tickets.py status` of the shop initiative
 (tests/l3io-plan/fixtures/v7-status-shop.json, from the pinned tickets.py): five epics, waves
@@ -47,7 +47,7 @@ SOLO = _REPO / "tests" / "l3io-plan" / "fixtures" / "v7-status-solo.json"
 # The plan's step table, and nothing else (Task 4.7 Interfaces).
 STEP_KINDS = {"sync", "checkpoint-plan", "build", "checkpoint-done", "close-epic",
               "status-done", "merge"}
-# `tickets.py ... mark`: the one verb a tracker store refuses (tickets.py:1288).
+# `tickets.py ... mark`: the one verb a tracker store refuses (`cmd_mark`'s StoreRefusal, tickets.py:3111).
 MARK_RE = re.compile(r"tickets\.py\b[^\n]*\bmark\b")
 NEXT_RE = re.compile(r"tickets\.py\b[^\n]*\bnext\b[^\n]*")
 REVIEW_RE = re.compile(r"bmad-code-review|bmad-review\b|l3io-arch-review|fix[- ]loop|"

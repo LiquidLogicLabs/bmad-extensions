@@ -30,5 +30,5 @@ BMad community module package — four modules: `l3io-pm` (sprint/epic orchestra
 ## Known pitfalls
 
 - `npm run sync:scripts` syncs payload copies but does not regenerate manifests — run `write-payload-manifest.mjs` separately after editing any payload file, or CI will fail on `check:manifest`
-- Never bundle BMad core scripts (`resolve_config.py`, `resolve_customization.py`, `memlog.py`) — they are installed by BMad core at `{project-root}/_bmad/scripts/` and must be invoked from there
+- Never bundle BMad core scripts (`resolve_config.py`, `resolve_customization.py`) — they are installed by BMad core at `{project-root}/_bmad/scripts/` and must be invoked from there
 - Never add test files (`test-pm-status.py`, `test-write-module-config.py`) to skill payloads — they are dead payload; CI runs them from `skills/_shared/tests/` only

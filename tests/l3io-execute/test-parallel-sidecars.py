@@ -10,7 +10,7 @@ write. Run with: uv run tests/l3io-execute/test-parallel-sidecars.py
 Each epic runs in its own `git worktree`, and every worktree shares one project state root
 (the main checkout's `{output_folder}/l3io/`, through `git rev-parse --git-common-dir`). Per
 ticket, two processes race: one rewrites the plan's frontmatter `status` the way v7's
-`tickets.py` does (`edit_frontmatter`, :1257-1280: read the bytes, then `write_bytes` -- no
+`tickets.py` does (`edit_frontmatter`, :3066-3090 at v7.2.1: read the bytes, then `write_bytes` -- no
 lock, no rename, so a reader can see the file truncated), and one runs `build-close` on the
 same plan. A barrier starts them together. Afterwards every ticket has its sidecar, the
 event log holds one `dispatch_open`/`dispatch_close` pair per ticket, the calibration file
@@ -68,7 +68,7 @@ def set_frontmatter_value(text, key, value):
 
 
 def edit_frontmatter(path, values):
-    """tickets.py:1257-1280 as it writes: read, edit, `write_bytes` -- truncate, then write."""
+    """tickets.py:3066-3090 as it writes: read, edit, `write_bytes` -- truncate, then write."""
     p = Path(path)
     text = p.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
     for k, v in values.items():

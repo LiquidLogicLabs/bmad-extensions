@@ -16,7 +16,7 @@ prose would fill them, and run in a git-initialised v7 project with l3io-pm's de
 What carries the weight: the closure lands (the epic's actual, the retrospective's own spend
 as the closure actual, the verdict), it writes no status, and the tree is CLEAN afterwards
 apart from what the retrospective itself left -- the hook runs where the next
-`bmad-build-auto` of an unattended run demands a clean tree (step-01-clarify-and-route.md:60).
+`bmad-build-auto` of an unattended run demands a clean tree (step-01-clarify-and-route.md:64).
 """
 import importlib.util
 import json

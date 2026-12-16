@@ -21,8 +21,9 @@ reviewing a pull request, flag these specifically:
   `.agents/skills`. `_bmad/_config/skill-manifest.csv` is a 6.x record v7 does not write.
   Agentic tools other than Claude are first-class.
 - **Never bundle a BMad core script** (`resolve_config.py`, `resolve_customization.py`,
-  `memlog.py`, `validate_manifests.py`); invoke them from `{project-root}/_bmad/scripts/`, or
-  fetch them at the pin through `scripts/fetch-bmad-tool.mjs`.
+  `validate_manifests.py`); invoke the first two from `{project-root}/_bmad/scripts/`, and fetch
+  anything setup does not install there (`validate_manifests.py`, `setup.py`) at the pin
+  through `scripts/fetch-bmad-tool.mjs`.
 - **Workflows.** Pin `actions/*` by maintained major tag and everything else by exact tag or
   SHA. Keep permissions least-privilege. Gate steps run after `npm ci`.
 - **Commits.** Conventional Commits with a DCO sign-off (`git commit -s`).

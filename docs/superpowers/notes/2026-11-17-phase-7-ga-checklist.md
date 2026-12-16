@@ -3,11 +3,18 @@
 Drafted 2026-11-17 on `feat/bmad-v7-layer`, before BMad v7 has a GA tag. The pre-GA documentation
 part of Phase 7 is done (`docs/upgrading.md` 3.x → 4.0.0, README install via `npx skills add`).
 Everything below waits on the v7 GA tag. Plan: `docs/superpowers/plans/2026-11-15-bmad-v7-readiness.md`
-(Phase 7 and the R1–R15 table). Current pin: `e435a22574fe55722841086e5566420178b98df3`.
+(Phase 7 and the R1–R15 table). Pin at drafting: `e435a22574fe55722841086e5566420178b98df3` (now v7.2.1, `5b9138e6`; see §1).
 
 Steps marked **USER GATE** are never taken by an agent.
 
 ## 1. Re-pin to the GA tag
+
+> **Superseded 2026-12-16** by `docs/superpowers/plans/2026-12-16-v7.2.1-alignment.md` (Task A),
+> and done: the pin is v7.2.1 `5b9138e610fb5f9d16e302b4be3f5f031f440864` (`cbc31fcf`),
+> `KNOWN_TOOLS` re-hashed from the raw download with `bmad-architecture` replaced by
+> `bmad-facilitate` and `bmad-agent-architect`, `required_skills` at `7.0.0`, and no `e435a22`
+> citation left outside the history in `scripts/fetch-bmad-tool.mjs`. The boxes below are the
+> original GA plan, kept as written.
 
 - [ ] Resolve the GA tag to its full 40-hex commit. The pin is a commit, never a tag.
 - [ ] `scripts/fetch-bmad-tool.mjs`: set `PIN`. For every `KNOWN_TOOLS` path, fetch the file
@@ -30,6 +37,12 @@ Steps marked **USER GATE** are never taken by an agent.
 
 ## 2. Re-measure the file:line citations (§13-style)
 
+> **Superseded 2026-12-16** by the alignment plan (Task I), and done: the drift log is §15 of
+> the design spec (§14 was already taken), and every citation below was re-measured at v7.2.1.
+> `bmad-architecture`'s lines no longer exist: the design review moved to `bmad-facilitate`
+> and Winston (D1). The migration citations moved but did not change (`knowledge.py:318`,
+> `setup.md:70`, `tickets.py` now `bmod-method/scripts/tickets.py:307-460`, `:2838`, `:3106`).
+
 Append a §14 drift log (`e435a22` → GA) to `docs/superpowers/specs/2026-10-16-bmad-v7-layer-design.md`
 in the shape of §13: each claim marked verified-unchanged or moved/changed, with the phase it sends
 back to rework. Only phases whose dependencies moved go back. The citations to re-check:
@@ -51,6 +64,10 @@ back to rework. Only phases whose dependencies moved go back. The citations to r
 **Earlier phases**: §13's own claims, the wire-in keys `check:bmod` judges against each host's pinned `customize.toml`, and the `.agents/skills` / `.claude/skills` probe roots (checks 29, 37).
 
 ## 3. Rebuild the fixture from GA and verify R1–R8
+
+> **Superseded 2026-12-16** by the alignment plan's Task J. `smoke:install` passes at the
+> v7.2.1 fixture (R2, R4, R6–R8 and R13–R15 are in it). R1 from GitHub waits on the release;
+> R3 (§4) and R5 on a project method's v7.2.1 migration produced remain open under Task J.
 
 - [ ] `bash tests/fixtures/v7/make-fixture.sh <GA-sha> /tmp/v7fixture`, then `npm run smoke:install`
       (it reads the pin from `fetch-bmad-tool.mjs`). Exit 0, no `FAIL`.

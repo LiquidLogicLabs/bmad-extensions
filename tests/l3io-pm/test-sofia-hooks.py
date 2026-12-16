@@ -13,7 +13,7 @@ As in test-build-hooks.py, each case reads the hook values out of the shipped
 commands in a git-initialised v7 project with l3io-pm's declared `pm_status` installed where
 `bmad setup` puts it. The property that carries the weight: after every hook the tree is
 CLEAN, because Sofia's hooks run between her own commit and the next `bmad-build-auto`, which
-refuses a dirty tree (step-01-clarify-and-route.md:60).
+refuses a dirty tree (step-01-clarify-and-route.md:64).
 """
 import importlib.util
 import json

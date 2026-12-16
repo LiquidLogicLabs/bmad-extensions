@@ -163,7 +163,7 @@ Then bind the state paths every mode below uses:
 - `{l3io_state_root}` = `{output_folder}/l3io` — l3io's project-wide files on BMad v7: the
   event log, calibration, the ADR register, the build spool
 - `{tickets_py}` = `{project-root}/_bmad/method/scripts/tickets.py` — v7's own reader of the
-  work-item tree, installed with Sofia (`bmad-agent-po`)
+  work-item tree, declared by method's module record (`bmod-method`)
 - `{pm_state_root}` = `{implementation_artifacts}/state` — the 3.x tree the 3.x → 4.x
   migration reads (`bmad migrate`)
 - `{pm_calibration_file}` = `{pm_state_root}/pm-calibration.yaml` — the 3.x calibration file,

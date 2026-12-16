@@ -58,9 +58,9 @@ The skill auto-detects the stack in scope and loads the matching overlay on top 
 
 ## Modes
 
-### `design` — guardrails inside `bmad-architecture`
+### `design` — guardrails inside Winston's documents
 
-No longer a workflow of its own. `/l3io-arch-review design` hands the user to `bmad-architecture` (create or update intent), which, once wired, consults the standards before every stack, dependency, logging and deployment call, holds fuller documents to §10, and runs l3io's design review at its Reviewer Gate. Each load-bearing call it surfaces is recorded with `decision`.
+No longer a workflow of its own. `/l3io-arch-review design` hands the user to Winston (`bmad-agent-architect`), asking for the architecture document the work needs (create or update); he runs it in `bmad-facilitate`, which, once wired, consults the standards before every stack, dependency, logging and deployment call, holds the document to §10, and runs l3io's design review as a finalize reviewer. BMad v7.2.1 retired `bmad-architecture`, the skill 4.0 previews wired instead. The review runs at facilitate's Review depth — Standard (one combined pass) and Thorough (its own subagent), not Quick — so it is not a hard gate; Winston's `l3io-design-review` menu item runs it on demand. Each load-bearing call it surfaces is recorded with `decision`.
 
 ### `review` — through `bmad-review`
 
@@ -109,11 +109,15 @@ earlier version of this line documented one, which would have halted on use.
 
 | Host | Key | Entry |
 |---|---|---|
-| `bmad-architecture` | `finalize_reviewers` | `file:` `scripts/reviewers/epic-design-review.md` — the design review against the standards, run at every Reviewer Gate (Finalize, Validate, headless). This is the epic architecture gate 3.x ran inside `l3io-execute`. |
-| `bmad-architecture` | `external_sources` | consult `scripts/standards/` before a stack, dependency, logging or deployment call |
-| `bmad-architecture` | `doc_standards` | the documentation standard (§10) on fuller prose documents |
+| `bmad-facilitate` | `finalize_reviewers` | `scripts/reviewers/epic-design-review.md` — the design review against the standards, run in facilitate's Review on Create, Update, Validate and headless runs at Standard and Thorough depth (not Quick). It replaces the epic architecture gate 3.x ran inside `l3io-execute`. |
+| `bmad-facilitate` | `external_sources` | consult `scripts/standards/` before a stack, dependency, logging or deployment call |
+| `bmad-facilitate` | `doc_standards` | the documentation standard (§10) |
+| `bmad-agent-architect` | `persistent_facts` | `scripts/standards/standards-core.md`, the core standards, for Winston's whole session |
+| `bmad-agent-architect` | `menu` | `l3io-design-review`: run the design review on an architecture document the user names |
 | `bmad-review` | `lenses` | the five engineering lenses, `scripts/lenses/l3io-*.md` |
 | `bmad-code-review`, `bmad-build`, `bmad-build-auto` | `thorough_lenses` | the same five, in every `thorough` review |
+
+Facilitate drafts PRDs, UX specs and briefs too, and its lists have no per-template selector, so each `bmad-facilitate` value opens with one scope sentence: it applies only to a document whose frontmatter `template:` is one of Winston's architecture templates, and is ignored otherwise. A project wired before v7.2.1 has the old entries in `_bmad/custom/bmad-architecture.toml` (legacy), which no skill reads; `/l3io-doctor`'s Check 21 reports it, and `unwire` then `wire` moves them.
 
 The entries point at the files rather than duplicating them, so each viewpoint has one source. The legacy `bmad-customize` overlays (including one for 6.x's `bmad-create-story`) are gone with this.
 

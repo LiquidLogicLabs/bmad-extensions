@@ -1,7 +1,7 @@
 """pm_status.sidecar.commit -- commit exactly the sidecar files a v7 hook wrote.
 
 Every l3io hook on a v7 skill runs where the next `bmad-build-auto` will demand a clean tree
-(`step-01-clarify-and-route.md:60`), so a hook that writes a tracked file commits it before it
+(`step-01-clarify-and-route.md:64`), so a hook that writes a tracked file commits it before it
 returns. It commits the paths it was given and nothing else: `git commit -- <paths>` takes
 only those, so a user's own staged or unstaged work is left exactly as it was.
 

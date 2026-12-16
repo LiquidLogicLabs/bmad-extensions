@@ -888,3 +888,71 @@ and it would retire most of 14.2. Contributing it is itself extending v7.
 - **§13.3's `review` selector question** is answered: keep BMad's review on.
 - **§6's fate table** is replaced by 14.3.
 - **§13.3's lens-registration question** is generalised by 14.2.
+
+## 15. Drift log — `e435a22` (2026-11-12) → v7.2.1 `5b9138e6` (2026-12-06)
+
+(§14 already holds "Extend v7", so this log is §15.) v7 shipped: v7.0.0 (2026-11-29) through
+v7.2.1, 2,522 commits past the pin. Re-measured 2026-12-16 from `git show v7.2.1:<path>`, by
+four read-only audits (packaging, tickets and Sofia, hooks, migration) and the fixture
+(`tests/fixtures/v7/make-fixture.sh 5b9138e6`); the plan is
+`docs/superpowers/plans/2026-12-16-v7.2.1-alignment.md`. **No decision in §2–§5 reverses; §14's
+model — extend v7 through its own extension points — holds.** Three things broke at runtime
+(`bmad-architecture` gone, v7 detection, the new container shapes) and one premise moved
+(worktrees); each row says what we did and where.
+
+### 15.1 Verified unchanged at v7.2.1
+
+- **§3.4 / packaging** — declared scripts still install at `_bmad/<code>/scripts/<path minus
+  scripts/>` (`setup.py:2289-2297`, `:2742-2754`); script trees are still exact
+  (`tree_matches`, `:2341`) and swapped in whole, so a 3.x `_bmad/scripts/pm-status/` is still
+  removed. v7.2.1's `validate_manifests.py` accepts our records unchanged (measured: 5 skills,
+  4 module records).
+- **§3.1 / §4.4 — the store.** `tickets.py` is still installed at
+  `_bmad/method/scripts/tickets.py`; `STATUSES` is the same tuple (`:58`); `cmd_mark` still
+  refuses a non-repo store (`StoreRefusal`, `:3111`) and `next` still wants `--synced` on one
+  (`:2015`); plans still join by `ticket:`; still **zero** `flock`/`fcntl`/`os.replace` in
+  `tickets.py` (3,967 lines), and `edit_frontmatter` (`:3066-3090`) still writes in place.
+- **§14.1 — Sofia's surfaces.** `tickets_after`, `refine_after`, `board_after`, `replan_after`
+  (`bmad-agent-po/customize.toml:83-99`, rendered at `slice.md:129`, `ticket.md:75`,
+  `board.md:78`, `replan.md:16`), `checks.ticket`/`checks.set` (rendered at
+  `validate-checks.md:18-20`, `:39-41`), `persistent_facts`, and `[[agent.menu]]` keyed by
+  `code`: same keys, same slot semantics.
+- **§5 and the build hooks.** `bmad-build`/`bmad-build-auto` `on_complete` and
+  `activation_steps_prepend`, `thorough_lenses` keyed by `id` (`bmad-build/customize.toml:129`,
+  `bmad-build-auto/customize.toml:100`, `bmad-code-review/customize.toml:88`), `bmad-review`'s
+  `[[workflow.lenses]]` with `after` (`:92-93`, `:107-141`), and a review layer kept to
+  `id`/`name`/`when`/`instruction` (`render_skill.py:181-202`). `bmad-retrospective`'s
+  `customize.toml` is byte-identical to the pin's; its verdict frontmatter
+  (`retro-document.md:9-21`) and "writes no status" (`:39`) hold. Clean-tree HALT: now
+  `bmad-build-auto/step-01-clarify-and-route.md:64`.
+- **§7 — migration.** The record schema (`knowledge.py:109-111`, `module_migrations`
+  `:461-517`) and the sort by `(module, number)` (`:318`, again `:1173`) are unchanged, and there
+  is still no ordering field, so our `detect`-waits-for-method design stands. Method's
+  `migration-1.toml` lines `:17`, `:129` (`v6_key`), `:151`, `:172` are unchanged.
+- **§9 — config.** `resolve_config.py --project-root --key` and its output shape, measured.
+
+### 15.2 Changed since `e435a22`, and what we did
+
+| Change at v7.2.1 | Effect here | Done |
+|---|---|---|
+| `bmad-architecture` **retired** (`bmod-method/retired.toml`); architecture documents are Winston's (`bmad-agent-architect`), drafted and reviewed in `bmad-facilitate`, which took over `finalize_reviewers`/`external_sources`/`doc_standards` (`bmad-facilitate/customize.toml:24-33`; Winston's `:50`) | wire wrote three entries to `_bmad/custom/bmad-architecture.toml`, read by no skill, and reported `applied`; `design` routed to a missing skill | D1: entries moved to facilitate, each scoped to the nine architecture templates; core standards as Winston's fact, `l3io-design-review` menu item. The review now runs at facilitate's Review depth (Standard, Thorough; not Quick), so it is no longer a hard gate (`46e9560d`). Doctor Check 21 (`wire-in.py stale`) names an orphaned file; `unwire` then `wire` clears it (`247d70e8`) |
+| `_bmad/scripts/` is an allowlist (`setup.py:188-202`): `setup.py` is no longer installed; `memlog.py` moved to `bmad-agent-po` and is not installed | our "this is v7" signal was always false; `/l3io-doctor install` refused to upgrade or uninstall | detect by `_bmad/scripts/bmod_utils.py`, absent at 6.12.4 (`df75b293`) |
+| `validate_manifests.py` imports `bmod_utils`, `config_utils`, `frontmatter` (pyyaml) | `check:bmod` and the migrate-ordering test would die at import on a pin move | pin moved, seven validator files hashed from the raw download (`cbc31fcf`) |
+| Records report `7.2.1` (the preview said `6.13.0-next`); method requires `bmad` ≥ 7.0.0 | our `6.13.0` minimum was never a tagged release | every record requires `7.0.0` (`cbc31fcf`) |
+| `bmad-ux`, `bmad-help` (→ `bmad`), `bmad-sprint-planning`, `bmad-create-*` retired | check-deps called them "absent (optional)" | inventory re-baselined (`cbc31fcf`); `replaced_by` may not name a removed skill, check 16 (`247d70e8`) |
+| **Fractal containers** (#3259): `program-*` (initiatives nested in its `tickets/`), standalone top-level `epic-*`; `tickets.py status` adds `container_type`, `store` stacks polyrepo workspaces | `dispatch-plan --epic` took the parent of `output_folder` as the initiative; `report`, `waves`, the doctor's `find -maxdepth 3` failed or missed them | D2: programs run their initiatives in wave order, a standalone epic is its own container, store from `status` (`4248f14d`) |
+| A linked worktree with no `_bmad/` resolves `{project-root}` to the **main checkout** (`config_utils.find_project_root`, #3308) | ADR-0022's serial fallback was right but its reason was stale; a naive parallel run would build in the main tree | D3: `epic-worktree.py` seeds each worktree with the main checkout's ignored `_bmad/`, measured to resolve inside the worktree (ADR-0022 amendment, `4248f14d`); a ticket store git does not track keeps the run serial (`4896d84d`) |
+| Story template is EARS `## Requirements`, `## Invariants & Boundaries`, a `## Verification` table; stories are refined at inception | our Business/Technical AC sections were a second criteria format on every story | D4: readiness reads the template's own sections plus `- Decision: <Dimension> — …` Notes lines; the AC sections, `Spec:` pointers, `--story`/`--all`/`sections` and doctor Check 11 are gone (`ea4a6b01`, ADR-0010 amendment `b31f643d`) |
+| `_bmad/custom/rules.toml` team rules merge before `<skill>.toml` | a hook wire wrote silently beat a team rule | wire reads the rules and refuses or yields (`07d13bce`) |
+| `tickets.py` reads `utf-8-sig`, keeps CRLF, accepts trailing blanks on fences; `program` is a container | a BOM or Windows-edited tree v7 accepts failed here | `read_entries`, `audit-tree.py`, `migrate-engine.py`, `spec-align.py` match v7 (`7b0f26fa`) |
+| headless setup refuses an unanswered question; Winston ships `menu = []` | fixture and `check:bmod`'s typing failed | fixture answers defaults (`726ccf7c`); empty `menu` typed by its leaf (`85076609`) |
+| `tickets.py` moved to `bmod-method/scripts/` (same install path); method ships `migration-2` (7 preview → 7) | every `tickets.py:NNN` and Sofia-relative citation went stale; our `detect` prose named only migration-1 | citations re-measured to v7.2.1 throughout `skills/`, `tests/`, `scripts/` and `wire-in.toml`; `migration-1.toml` names migration-2 (Wave 3) |
+
+### 15.3 Left as it was, deliberately
+
+- `startup_check.py` (new) probes each module's `update_source` on `main`, which still ships
+  3.x; it reports `could-not-check` until 4.x is merged (§13.5's setup note applies).
+- `tickets.py trace` and `spec_lint.py` overlap `check-pointers` only where v7 already
+  enforces (`covers`, `context:`), and the D4 check does not repeat those.
+- `[bmod] scripts` (module-record scripts, as method's `tickets.py` now is) is not adopted:
+  nothing forces it, and the two `pm_status` shippers stay as they are.

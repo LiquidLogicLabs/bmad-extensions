@@ -2,7 +2,8 @@
 
 `next` is the build order v7 vouches for. On the repo store it reads the tree as it is. On a
 tracker the tree only mirrors the tracker, so `next` refuses until the mirror is fresh, and
-v7's status verb refuses outright (`:1002` and `:1288` of Sofia's script). This run therefore
+v7's status verb refuses outright (`cmd_next`'s and `cmd_mark`'s `StoreRefusal`, `bmod-method/scripts/tickets.py:2015` and
+`:3111` at v7.2.1). This run therefore
 never writes a status through that script on a tracker: every status change there goes
 through the store's own `write`, then `mirror`, as Sofia does it.
 

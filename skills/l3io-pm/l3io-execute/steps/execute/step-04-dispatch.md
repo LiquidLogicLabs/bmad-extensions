@@ -60,7 +60,7 @@ For each ticket in `{epic.tickets}`, in order, run its steps in order:
 | Step | Do |
 |---|---|
 | `sync` | Sofia's **Start** for a tracker store (`{po_root}/references/board.md`): `write` the ticket to `[tickets.status].in-progress`, then mirror, then run the step's `next` and confirm the ticket is in `ready_to_start` or `in_progress`. |
-| `checkpoint-plan` | Run `bmad-build-auto` with the step's `invocation`, which ends `Halt after planning.` (`step-02-plan.md:37`). Then stop this epic with `CHECKPOINT: {ref} plan — <the step's ask>`. |
+| `checkpoint-plan` | Run `bmad-build-auto` with the step's `invocation`, which ends `Halt after planning.` (`step-02-plan.md:39`). Then stop this epic with `CHECKPOINT: {ref} plan — <the step's ask>`. |
 | `build` | Run `bmad-build-auto` with the step's `invocation`. |
 | `checkpoint-done` | Stop this epic with `CHECKPOINT: {ref} built — <the step's ask>`. |
 

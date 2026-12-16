@@ -46,7 +46,8 @@ version note [→ 4.0.0](#-400) has the detail behind every row below.
 1. **Finish or stop every l3io run in flight** and commit the project, including
    `{implementation_artifacts}/state/`. The migration reads the committed 3.x data, and
    `bmad migrate` takes its own backup before it writes.
-2. **Install BMad v7** — its `core-tools` and `method` modules, set up in the repository.
+2. **Install BMad v7** (7.0.0 or later — every l3io module record requires it; this release
+   is verified against v7.2.1) — its `core-tools` and `method` modules, set up in the repository.
    `l3io-pm` dispatches to three `method` skills, which are now required: `bmad-agent-po`
    (Sofia), `bmad-build-auto` and `bmad-retrospective`.
 3. **Add the l3io 4.x modules**, one `npx skills add` per module folder (`skills/l3io-pm`,
@@ -67,8 +68,8 @@ version note [→ 4.0.0](#-400) has the detail behind every row below.
    story has actuals and no plan; its plan names the fix (`--map`, or v7's `tickets.py mark`).
    The 3.x source is renamed aside as `.legacy` only after every datum verifies.
 5. **Run `/l3io-doctor wire`**, which attaches l3io's hooks to Sofia, `bmad-build`,
-   `bmad-build-auto`, `bmad-retrospective`, `bmad-review`, `bmad-code-review` and
-   `bmad-architecture`. **If you set up `l3io-arch` or `l3io-sec` after wiring, run
+   `bmad-build-auto`, `bmad-retrospective`, `bmad-review`, `bmad-code-review`,
+   `bmad-facilitate` and Winston (`bmad-agent-architect`). **If you set up `l3io-arch` or `l3io-sec` after wiring, run
    `/l3io-doctor wire` again**: their lenses and the design review are added only for modules
    set up at the time.
 6. **Run `/l3io-doctor`.** The health check reports what is left. Then:
@@ -89,16 +90,18 @@ version note [→ 4.0.0](#-400) has the detail behind every row below.
 | `/l3io-sync`, `/l3io-pm-sync` (GitHub Issues sync) | replaced by v7's own ticket stores; l3io keeps no tracker sync and `/l3io-doctor` does not replace it |
 | `/l3io-pm-execute`, `/l3io-pm-plan` (forwarders) | replaced by `/l3io-execute`, `/l3io-plan` — `bmad setup` moves their `_bmad/custom/` files to the new names |
 | pm-status self-install into `_bmad/scripts/`, the `self-install` verb | replaced by `bmad setup`, which installs `pm_status` at `_bmad/l3io-pm/scripts/` and `_bmad/l3io-util/scripts/` |
-| The doctor mode `check-pm-status` | replaced by `/l3io-doctor version` (both copies; Check 25 reports skew) |
+| The doctor mode `check-pm-status` | replaced by `/l3io-doctor version` (both copies; the health check's Check 18 reports skew) |
 | `/l3io-plan` with no argument (readiness, elaboration, graph, snapshot, backlog intake) | replaced by Sofia's REFINE; her validate runs l3io's readiness checks once wired; `/l3io-plan waves` for the order |
 | `/l3io-plan reorg`, undoing a reorg | replaced by Sofia's REPLAN; her BOARD `move` for one ticket |
 | `/l3io-plan estimate E001` | replaced by `/l3io-plan estimate <folder>`; Sofia's wired hooks estimate new and changed tickets |
-| `/l3io-execute E001` / `E001-S01` | replaced by `/l3io-execute <initiative or epic folder>` |
+| `/l3io-execute E001` / `E001-S01` | replaced by `/l3io-execute <program, initiative or epic folder>` |
 | `l3io-execute`'s story prep and dev agent | replaced by one `bmad-build-auto` run per ticket |
 | `l3io-execute`'s code review and fix loop (`max_fix_iterations`) | replaced by `bmad-build-auto` invoked `thorough`, with l3io's eleven lenses once wired |
 | Sprint closure | replaced by nothing — v7 has no sprints |
-| Epic architecture gate in the run | replaced by `l3io-arch`'s design review at `bmad-architecture`'s Reviewer Gate (`finalize_reviewers`) |
-| Epic-closure spec sync (`spec-align.py` `sync-plan`, `propose`, `commit`, `reject`, `check-stale`) | replaced by the `l3io-fact-spec-sync` fact on `bmad-retrospective`: an advisory reconciliation item you apply through `bmad-architecture` |
+| Epic architecture gate in the run | replaced by `l3io-arch`'s design review on `bmad-facilitate`'s `finalize_reviewers` (architecture documents only, Standard and Thorough depth) and Winston's `l3io-design-review` menu item |
+| Epic-closure spec sync (`spec-align.py` `sync-plan`, `propose`, `commit`, `reject`, `check-stale`) | replaced by the `l3io-fact-spec-sync` fact on `bmad-retrospective`: an advisory reconciliation item you apply by asking Winston (`bmad-agent-architect`) to update the document |
+| A story's `## Business acceptance criteria` / `## Technical acceptance criteria` sections and their `Spec:` pointers; `spec-align.py check-pointers --story`/`--all` and `sections` | replaced by `check-pointers --story-file`, which reads v7.2.1's own story template: Description and the `covers` ids its Requirements cite, an `IF … THEN` requirement, a Verification row per requirement, and a Notes `- Decision: <Dimension> — <ids>` (or `N/A — <reason>`) line for Interfaces, Observability, Security and Existing library (ADR-0010's amendment) |
+| The doctor's Check 11 (story spec pointers) | replaced by nothing — the readiness check above runs in Sofia's validate |
 | Epic closure and acceptance | replaced by `bmad-retrospective -H`; its verdict decides, and wire's `epic-close` hook records the actuals |
 | Epic locks (`set-lock`, `clear-lock`, `check-lock`, `epic_lock_ttl_minutes`) | replaced by the epic's `l3io/<slug>` branch and worktree |
 | The doctor modes `migrate-state` and `redrive` | replaced by `bmad migrate` (Check 20 reports it pending); there is no `redrive` on v7 |
@@ -128,17 +131,32 @@ version note [→ 4.0.0](#-400) has the detail behind every row below.
   close that epic in Sofia; `done` is your call on the retrospective's verdict. A dependency
   declared only in `[[epic]] after` orders the waves and pauses nothing. A `rejected` verdict
   halts that epic and leaves its tickets at `built`.
-- **Epics build in parallel only when the project commits `_bmad/`.** Each epic gets its own
-  `l3io/<slug>` branch; it also gets its own git worktree only if git tracks `_bmad/`, since a
-  worktree without it cannot run a v7 skill. Otherwise the run builds one epic at a time in
-  the main checkout, and says so when it starts. Tickets inside an epic are always sequential.
+- **Epics build in parallel, each in its own worktree.** Each epic gets its own `l3io/<slug>`
+  branch and git worktree. A project that ignores `_bmad/` gets each worktree seeded with an
+  untracked copy of the main checkout's, because without one v7.2.1 resolves `{project-root}`
+  there to the main checkout. The run builds one epic at a time in the main checkout only when
+  a `_bmad/` file a build needs is neither committed nor ignored, or the ticket store's
+  `tickets.toml` is not committed, and says so when it starts. Tickets inside an epic are
+  always sequential.
+- **Programs and standalone epics run too.** `/l3io-execute` on a program (or parent
+  initiative) runs its initiatives in wave order; a top-level `epic-<slug>` runs as its own
+  container. `report`, `/l3io-doctor stats`, `/l3io-plan waves` and the health check cover
+  both.
+- **Readiness follows v7's story template.** REFINE writes the story v7.2.1's template asks for,
+  plus one Notes `- Decision:` line per design dimension; l3io adds no sections of its own.
+  A story v7 does not yet hold to full criteria (`refined: false`, a bug, a spike, the
+  v7.0/7.1 template) passes with an `INFO` line.
 - **The spec sync is advisory.** The retrospective records a departure from an architecture spec
-  as a reconciliation action item; nothing edits the spec until you apply it through
-  `bmad-architecture`. Decision records it writes use v7's `adr-<slug>.md` naming, not
-  `adr-reserve` numbers.
-- **The epic design review runs at `bmad-architecture`'s Reviewer Gate**, when an epic's
-  architecture is drawn or validated there. Nothing forces that per epic, and no design gate
-  runs inside `/l3io-execute`.
+  as a reconciliation action item; nothing edits the spec until you ask Winston
+  (`bmad-agent-architect`) to apply it — his update runs in `bmad-facilitate`, where the design
+  review runs. Decision records it writes use v7's `adr-<slug>.md` naming, not `adr-reserve`
+  numbers.
+- **The design review runs in `bmad-facilitate`'s Review**, for architecture documents only,
+  at Standard and Thorough depth — not in a Quick (fast-mode) run — and on demand from
+  Winston's `l3io-design-review` menu item. Nothing forces that per epic, and no design gate
+  runs inside `/l3io-execute`. A project wired before v7.2.1 retired `bmad-architecture` keeps
+  the old entries in a file no skill reads; the health check's Check 21 names it, and
+  `/l3io-doctor unwire` then `wire` moves them.
 - **The orchestration estimate band stays on its cold-start default.** Its only actuals writer
   was 3.x's `set-actual --block orchestration`; nothing on v7 records an orchestration
   observation, so that term of an epic's estimate never calibrates.
@@ -260,9 +278,10 @@ at once, but the migrations must still run — `/l3io-doctor` on 3.x, `bmad migr
 
 ### → 4.0.0
 
-**l3io 4.x supports BMad v7 only.** Every `l3io-pm` skill stops at activation when it finds no
-v7 install — no `_bmad/scripts/setup.py` and no `[bmod]` module record in any skills folder —
-and says to install l3io 3.x on BMad 6.x.
+**l3io 4.x supports BMad v7 only — 7.0.0 or later, verified against v7.2.1.** Every module
+record requires `bmad` 7.0.0. Every `l3io-pm` skill stops at activation when it finds no v7
+install — no `_bmad/scripts/bmod_utils.py` (v7.2.1 no longer installs `setup.py` there) and no
+`[bmod]` module record in any skills folder — and says to install l3io 3.x on BMad 6.x.
 
 **`pm-status.py` is installed by `bmad setup`, not by the skills.** Each module declares the
 `pm_status` package in its `bmod.toml`, and setup installs it at
@@ -270,7 +289,7 @@ and says to install l3io 3.x on BMad 6.x.
 which copied it into `_bmad/scripts/` at every skill activation — is gone. After
 `npx skills add`, run `bmad setup` before any l3io skill; a skill run first stops naming the
 `bmad setup` command. The two copies can drift apart if one module is set up without the
-other: `/l3io-doctor`'s health check reports that (Check 25), and `/l3io-doctor version`
+other: `/l3io-doctor`'s health check reports that (Check 18), and `/l3io-doctor version`
 lists both.
 
 **The `check-pm-status` mode is removed.** `/l3io-doctor version` reports what it used to,
@@ -280,23 +299,36 @@ for both copies.
 directory to exactly its own files, so the 3.x `pm-status/` package (and the older single
 `pm-status.py`) is removed the first time setup runs — verified on a real v7 install.
 
-**`/l3io-execute` is the unattended run over a v7 initiative or epic.** It takes an
-initiative or epic folder (or the active initiative) instead of `E001` / `E001-S01`, runs one
+**`/l3io-execute` is the unattended run over a v7 program, initiative or epic.** It takes a
+program, initiative or epic folder — a standalone top-level `epic-<slug>` included — (or the
+active initiative) instead of `E001` / `E001-S01`, runs one
 `bmad-build-auto` per ticket invoked `thorough`, closes each epic with `bmad-retrospective -H`,
 marks its tickets `done` on an accepted verdict and merges it. Its own story prep, dev agent,
 code review, fix loop, sprint closure, epic architecture gate and epic-closure spec sync are
 gone: review and fixing are `bmad-build-auto`'s (with l3io's eleven lenses in its thorough
-review once wired), the gate is `l3io-arch`'s design review on `bmad-architecture`'s
-`finalize_reviewers`, and the spec sync is a fact on `bmad-retrospective` that turns a departure
-from an architecture spec into a reconciliation item you apply through `bmad-architecture`. `bmad-build-auto`,
+review once wired), the gate is `l3io-arch`'s design review on `bmad-facilitate`'s
+`finalize_reviewers` (architecture documents only), and the spec sync is a fact on
+`bmad-retrospective` that turns a departure from an architecture spec into a reconciliation item
+you apply by asking Winston (`bmad-agent-architect`) to update the document. `bmad-build-auto`,
 `bmad-retrospective` and `bmad-agent-po` are now required. In `l3io-execute`'s
 `customize.toml`, `max_fix_iterations`, `max_turns_per_story`, `epic_lock_ttl_minutes`,
 `spec_alignment` and `spec_paths` are removed; a team file still setting them sets nothing.
 
-**Epics build in parallel only if you commit `_bmad/`.** Each epic gets its own branch,
-`l3io/<slug>`, and — when git tracks `_bmad/` — its own git worktree, so several epics of a
-wave build at once. A worktree of a project that ignores `_bmad/` cannot run any v7 skill, so
-such a project builds one epic at a time; the run says so when it starts.
+**Epics build in parallel, each in its own worktree.** Each epic gets its own branch,
+`l3io/<slug>`, and its own git worktree, so several epics of a wave build at once.
+`epic-worktree.py` seeds each worktree with an untracked copy of the main checkout's ignored
+`_bmad/` files, so a project that does not commit `_bmad/` runs in parallel too (ADR-0022's
+2026-12-16 amendment). A project builds one epic at a time only when a `_bmad/` file is neither
+committed nor ignored, or its ticket store is not committed; the run says so when it starts.
+
+**Readiness reads v7.2.1's story template; l3io adds no acceptance-criteria sections.** The
+`## Business acceptance criteria` and `## Technical acceptance criteria` sections, their
+`Spec:` pointers, `spec-align.py check-pointers --story`/`--all` and the `sections` subcommand
+are removed, and so is the doctor's Check 11. `check-pointers --story-file`, wired into Sofia's
+validate, reads the story's Description and `covers` ids, an `IF … THEN` requirement, its
+Verification rows, and one Notes `- Decision: <Dimension> — <ids>` (or `N/A — <reason>`) line
+each for Interfaces, Observability, Security and Existing library (ADR-0010's amendment).
+`business_ac_required` keeps its meaning.
 
 **`pm-status.py`'s `sync-story-doc` and `archive-epic` are removed**, with the 3.x sprint and
 closure phases that were their last callers.
@@ -359,7 +391,7 @@ Removed: `append-issue`, `update-issue`, `promote-issue`, `schedule-issue`, `res
 | `resolve-issue` | Sofia's BOARD `mark <ticket> done` or `dropped` |
 | `list-issues` | `tickets.py status {output_folder}/backlog`, which `/l3io-doctor stats` (`backlog`, `issues`) prints |
 | `audit-issues`, `repair-issue` | `/l3io-doctor triage`, which runs the read-only `scripts/audit-tree.py` (findings 1a–1l over v7's tree) and hands Sofia its repairs |
-| `spec-align.py` `sync-plan`, `propose`, `commit`, `reject`, `check-stale` | the `l3io-fact-spec-sync` fact on `bmad-retrospective`: a departure from an architecture spec is a spec-reconciliation action item in the retrospective document, applied by you through `bmad-architecture` |
+| `spec-align.py` `sync-plan`, `propose`, `commit`, `reject`, `check-stale` | the `l3io-fact-spec-sync` fact on `bmad-retrospective`: a departure from an architecture spec is a spec-reconciliation action item in the retrospective document, applied by you by asking Winston (`bmad-agent-architect`) to update the document |
 
 `/l3io-doctor triage` and `harvest-debt` write no ticket: closing, moving and filing are
 Sofia's. The health check's Check 13 (unconfirmed spec changes) is retired, and its Check 16
@@ -371,8 +403,12 @@ where it is; nothing reads it. File what is still open as backlog tickets throug
 `l3io-testability`, `l3io-dependency-policy`, `l3io-observability`, `l3io-stack-rules`, and
 `l3io-threat-external`, `-insider`, `-chaos`, `-abuse`, `-design`, `l3io-ai-poisoning`) to
 `bmad-review` and to the thorough review of `bmad-code-review`, `bmad-build` and
-`bmad-build-auto`, and l3io's design review, standards and documentation standard to
-`bmad-architecture`. The `bmad-customize` overlays `l3io-arch-review/assets/customize-architect.md`
+`bmad-build-auto`, l3io's design review, standards and documentation standard to
+`bmad-facilitate` (each scoped to architecture documents), and the core standards and an
+`l3io-design-review` menu item to Winston (`bmad-agent-architect`). `wire` reads
+`_bmad/custom/rules.toml` and refuses, naming the rule, to write a hook a team rule already
+sets. The health check's Check 21 names l3io entries left in a `_bmad/custom/` file of a skill
+v7 retired. The `bmad-customize` overlays `l3io-arch-review/assets/customize-architect.md`
 described are gone; remove any you authored by hand from it, since wire now adds the same
 guidance. The standards moved from the skill's `references/standards-*.md` to
 `scripts/standards/standards-*.md`, so `bmad setup` can install them where a wired entry can
@@ -904,7 +940,7 @@ to remember which module a skill lives in.
 | `/l3io-util-doctor` | `/l3io-doctor` — **clean rename, no forwarder** |
 | `/l3io-util-doctor`'s `layout-cleanup` mode | `/l3io-doctor`'s `clean-layout` mode — verb-first, mirrors `clean-legacy`; `layout-cleanup` kept as an alias in 3.1.3+; both removed in 4.0.0 |
 | `/l3io-sec-redteam` | unchanged name; its threat viewpoints are also lenses in BMad's review once wired |
-| `/l3io-arch-review` | unchanged name; `design` routes to `bmad-architecture` and `review` runs `bmad-review` with its lenses |
+| `/l3io-arch-review` | unchanged name; on 4.x `design` routes to Winston (`bmad-agent-architect`) and `review` runs `bmad-review` with its lenses |
 
 **Why the sec and arch personas kept their names:** `/l3io-sec-redteam` and `/l3io-arch-review`
 carry named personas that are part of the value; a shorter code alone would erase the identity.
@@ -1151,8 +1187,8 @@ then follows method's. This section is for a project still on l3io 3.x.*
 
 BMad v7 ships a migration that turns a v6 project into its initiative/ticket layout.
 `bmad migrate` is not a script: an agent reads each migration's `detect` rules and judges
-whether they match. Checked by hand against a real 3.x-shaped project, with v7 at `e435a22`
-(2026-11-12):
+whether they match. Checked by hand against a real 3.x-shaped project, with v7 at the
+pre-release pin `e435a22` (2026-11-12); the detect rules cited below are unchanged at v7.2.1:
 
 - **`migration-1` (6 → 7) matches** on `epics.md` under the planning folder, or on
   `sprint-status.yaml` under `implementation_artifacts` (the legacy flat layout). Nearly every
@@ -1175,9 +1211,10 @@ That includes a project part-way through upgrading: one where v7's skills are in
 where `bmad setup` has run, even though 6.x's files are still there. Run `/l3io-doctor
 check-deps` to see which generation is installed; exit 6 means v7 was detected.
 
-Also observed on a real v7 install at `e435a22`:
+Also observed on a real v7 install at the pre-release pin `e435a22`:
 
-- The preview reports its version as **`6.13.0-next`**, not 7.x.
+- The preview reported its version as **`6.13.0-next`**; released v7 reports 7.x (v7.2.1's
+  method record says `7.2.1`), and l3io 4.x requires 7.0.0.
 - **Installing for more than one tool counts as duplicates.** Skills installed for both, say,
   Claude Code and Codex land in `.claude/skills` and `.agents/skills`, and v7's setup offers to
   remove one copy of each. Removing the `.claude/skills` copies may stop Claude Code seeing

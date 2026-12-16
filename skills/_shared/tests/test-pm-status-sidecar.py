@@ -13,7 +13,7 @@ that boundary: v7's bytes never move, nothing we create is a name `tickets.py` w
 the state root is the main checkout's from any worktree, and concurrent writers lose nothing.
 
 The fixture initiative follows the layout `tickets.py` reads at the pinned upstream
-(`bmad-agent-po/scripts/tickets.py`, `tickets_dir` :180-192). Every CLI call runs the
+(`bmod-method/scripts/tickets.py`, `tickets_dir` :192-204). Every CLI call runs the
 script as a subprocess, so each one resolves its state root from scratch, as an installed
 hook would.
 """
@@ -1179,8 +1179,8 @@ class TestNoBytecode(unittest.TestCase):
     """v7 installs pm_status under `_bmad/l3io-pm/scripts/`, and a project that commits `_bmad/`
     (the only kind whose worktrees can run a build) would see a `__pycache__/` appear there on
     the first hook. `bmad-build-auto` halts on any untracked file (step-01-clarify-and-route.md
-    :60), so the package writes no bytecode, as v7's own scripts do not (`render_skill.py:26`,
-    `tickets.py:54`)."""
+    :64), so the package writes no bytecode, as v7's own scripts do not (`render_skill.py:27`,
+    `tickets.py:56`)."""
 
     def test_running_an_installed_copy_writes_no_bytecode(self):
         root = os.path.realpath(tempfile.mkdtemp())

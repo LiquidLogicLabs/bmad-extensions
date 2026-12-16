@@ -17,7 +17,7 @@ Two properties carry the weight:
   * the measurement lands -- one dispatch pair, all five actual metrics with `cost` derived,
     and one calibration sample when (and only when) the ticket was estimated beforehand;
   * the tree is CLEAN afterwards, and after the open on its own. `bmad-build-auto` refuses a
-    dirty tree at its first step (step-01-clarify-and-route.md:60), so a hook that leaves one
+    dirty tree at its first step (step-01-clarify-and-route.md:64), so a hook that leaves one
     file behind stops the next build.
 
 The Claude transcript is synthetic and is found the way a real one is: under

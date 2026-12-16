@@ -36,7 +36,7 @@ at a time, in the order `plan-graph.py waves` gives over it: §4a.
 
 ## 2. Start from a clean main checkout
 
-`bmad-build-auto` refuses a dirty tree (`step-01-clarify-and-route.md:60`). First commit
+`bmad-build-auto` refuses a dirty tree (`step-01-clarify-and-route.md:64`). First commit
 l3io's own project state — hooks that ran since the last commit (Sofia's estimates, an earlier
 run's events) may have left it modified — then check:
 

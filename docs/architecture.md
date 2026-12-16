@@ -53,7 +53,8 @@ l3io-arch-review   ADR recording; its standards, lenses and design review are wi
 `l3io-pm` is configured. Their viewpoints are lenses (ADR-0017): `l3io-arch`'s five engineering
 lenses and `l3io-sec`'s five threat lenses plus AI poisoning run inside `bmad-review` and every
 thorough review of `bmad-code-review`, `bmad-build` and `bmad-build-auto`, and `l3io-arch`'s
-standards and design review join `bmad-architecture`. Each loads a file its module declares, so
+standards and design review join `bmad-facilitate` (for architecture documents only) and Winston
+(`bmad-agent-architect`). Each loads a file its module declares, so
 they run on a project where nobody types an `l3io-` command.
 
 ## Hooks: how l3io attaches to v7
@@ -73,7 +74,8 @@ while that module is not set up.
 | `bmad-retrospective` | On Complete; a `persistent_facts` entry | `epic-close`; `facts/spec-sync.md`, the epic-closure spec sync |
 | `bmad-review` | `lenses` | the eleven l3io lenses (`l3io-arch`, `l3io-sec`) |
 | `bmad-code-review`, `bmad-build`, `bmad-build-auto` | `thorough_lenses` | the same eleven |
-| `bmad-architecture` | `finalize_reviewers`, `external_sources`, `doc_standards` | l3io's design review (the epic architecture gate); the standards; the documentation standard |
+| `bmad-facilitate` | `finalize_reviewers`, `external_sources`, `doc_standards`, each scoped to architecture templates | l3io's design review, at facilitate's Review depth (Standard and Thorough, not Quick); the standards; the documentation standard |
+| `bmad-agent-architect` (Winston) | a `persistent_facts` entry; `l3io-design-review` menu item | the core standards; the design review on demand |
 
 **No hook may leave the tree dirty**, because `bmad-build-auto` halts on a dirty tree at its
 first step. `build-open` writes only a self-ignoring spool, `{state_root}/.inflight/`. Every
@@ -127,15 +129,19 @@ per-epic layouts) are read only by the 3.x → 4.x migration: `bmad migrate` run
 
 ## The unattended run
 
-`l3io-execute` runs a v7 initiative or epic with no review, fix loop or planning phase of its
+`l3io-execute` runs a v7 program, initiative or epic (a standalone top-level epic included) with no review, fix loop or planning phase of its
 own (ADR-0017). `dispatch-plan.py` reads the store, `tickets.py status` and `plan-graph.py
-waves`, and emits the run as JSON; the steps then follow it:
+waves`, and emits the run as JSON; the steps then follow it. A program, or a parent
+initiative, is run initiative by initiative in its wave order, each planned when its turn comes:
 
 1. **Sync.** On a tracker store, Sofia's Tracker sync procedure, then `tickets.py next
    --synced`; on `repo`, `next`. Nothing on a tracker ever calls `mark`.
-2. **Waves.** Epics run in `waves` order. Each epic runs on branch `l3io/<slug>`; when the
-   project commits `_bmad/`, each epic of a wave gets its own worktree and agent session, up to
-   `max_parallel_subagents`, else epics run one at a time in the main checkout ([ADR-0022](adr/0022-one-worktree-per-epic.md)).
+2. **Waves.** Epics run in `waves` order. Each epic runs on branch `l3io/<slug>` in its own
+   worktree and agent session, up to `max_parallel_subagents`; `epic-worktree.py add` seeds a
+   worktree with an untracked copy of the main checkout's ignored `_bmad/` files, because
+   without one v7.2.1 resolves `{project-root}` there to the main checkout. Epics run one at a
+   time in the main checkout only when a `_bmad/` file a build needs is neither committed nor
+   ignored, or the container's `tickets.toml` is not committed ([ADR-0022](adr/0022-one-worktree-per-epic.md)).
 3. **Tickets.** Inside an epic, tickets run one at a time — they share a tree, and
    `bmad-build-auto` demands a clean one. Each is one `bmad-build-auto` run invoked `thorough`.
    `plan_checkpoint` and `done_checkpoint` are honoured by asking the user.
@@ -159,7 +165,7 @@ Concurrency is bounded by a fixed default, not adaptively sized — `parallel_mo
 
 | Level | Concurrency |
 |---|---|
-| Epics within a wave | Parallel, up to `max_parallel_subagents` (default 4), one worktree each — only when the project commits `_bmad/` |
+| Epics within a wave | Parallel, up to `max_parallel_subagents` (default 4), one worktree each — unless a `_bmad/` file is neither committed nor ignored, or the ticket store is not committed |
 | Tickets within an epic | Always sequential |
 
 A wave starts only when the previous one is merged. Another session's epic — its

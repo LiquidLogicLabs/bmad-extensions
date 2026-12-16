@@ -36,7 +36,7 @@ V7_TICKETS = "tickets"
 
 def v7_tickets_folder(folder: str) -> str:
     """The folder holding a container's `tickets.toml`, as `tickets.py` resolves it
-    (`tickets_dir`, :180-192): `<folder>/tickets/` for an initiative or an epic, the folder
+    (`tickets_dir`, bmod-method/scripts/tickets.py:192-204 at v7.2.1): `<folder>/tickets/` for an initiative or an epic, the folder
     itself for a backlog or when it already IS a `tickets/` folder."""
     folder = os.path.abspath(folder)
     if os.path.basename(folder) == V7_TICKETS or os.path.isfile(os.path.join(folder, "tickets.toml")):
@@ -60,7 +60,7 @@ def container_sidecar(initiative_dir: str) -> str:
 
 def ticket_sidecar(plan_file: str) -> str:
     """`<stem>.l3io.toml` beside the plan `<stem>.md`. Never a `.md`, so `tickets.py`'s
-    folder scan (`*.md`, :322) cannot read it as a leaf or a plan."""
+    folder scan (`*.md`, :356) cannot read it as a leaf or a plan."""
     plan_file = os.path.abspath(plan_file)
     if not plan_file.endswith(".md"):
         _die_usage(f"--plan-file must name a plan .md file, not {plan_file}")
@@ -148,7 +148,7 @@ TICKETS_PY = ("_bmad", "method", "scripts", "tickets.py")
 
 
 def v7_tickets_py(project_root: str) -> str:
-    """v7's `tickets.py`, where `bmad setup` installs Sofia's declared script."""
+    """v7's `tickets.py`, where `bmad setup` installs method's declared script (bmod-method)."""
     return os.path.join(project_root, *TICKETS_PY)
 
 

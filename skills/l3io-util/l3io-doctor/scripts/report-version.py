@@ -30,7 +30,7 @@ BMad v7 installs `pm_status` once per module that declares it, at
 for `l3io-util`. Both write the same state tree. The two modules can be set up separately, so
 the copies can carry different versions, and two versions of one writer over one tree is the
 case `--project-root` exists to catch: it is reported as a finding and exits 3, and the
-doctor's health check (Check 25) runs this script for it. A copy that is merely absent, or that
+doctor's health check (Check 18) runs this script for it. A copy that is merely absent, or that
 agrees with its sibling but lags the installed skills, is explained rather than flagged --
 `bmad setup <module-code>` installs or refreshes it.
 

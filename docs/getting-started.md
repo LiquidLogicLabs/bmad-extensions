@@ -8,14 +8,13 @@ BMad v7 supplies the planning and build primitives — Sofia (`bmad-agent-po`) f
 `bmad-build-auto` for building and reviewing one, `bmad-retrospective` for judging an epic. This
 package attaches to them through their own hooks and adds:
 
-- **An unattended run** — `/l3io-execute` builds an initiative's tickets in dependency-ordered
-  waves, one worktree per epic where the project allows it, and stops only where v7 says you
-  decide.
+- **An unattended run** — `/l3io-execute` builds a program's, initiative's or epic's tickets in
+  dependency-ordered waves, one worktree per epic, and stops only where v7 says you decide.
 - **Estimates that learn** — every ticket and epic records an estimate *and* an actual, measured
   by hooks on every build and retrospective, and future estimates calibrate from that history
   with no setup.
-- **Readiness checks** — acceptance criteria carry pointers back to the spec sections they came
-  from, checked inside Sofia's validate.
+- **Readiness checks** — each refined story is checked, inside Sofia's validate, for the
+  outcome, error handling, verification and design decisions v7's own story template records.
 
 Everything runs in short-lived subagents that hand off through files on disk. That is a cost
 decision, not an aesthetic one: a session's spend grows with the turns it accumulates, so many
@@ -192,7 +191,7 @@ normal, not a trigger. With no argument it runs its health check directly.
 
 `/l3io-arch-review` is a standalone (single-skill) module and self-registers only when you
 explicitly pass `setup` or `configure` — an absent `l3io-arch` config section is
-normal, not a trigger. The standards themselves live in the skill's `scripts/standards/standards-*.md` files — a universal `standards-core.md` plus per-stack overlays that load automatically based on the detected stack. Run `/l3io-doctor wire` to apply them automatically inside BMad: `bmad-architecture` gets the guardrails and l3io's design review, and five engineering lenses join `bmad-review` and every thorough code review.
+normal, not a trigger. The standards themselves live in the skill's `scripts/standards/standards-*.md` files — a universal `standards-core.md` plus per-stack overlays that load automatically based on the detected stack. Run `/l3io-doctor wire` to apply them automatically inside BMad: `bmad-facilitate` gets the guardrails and l3io's design review for architecture documents, Winston (`bmad-agent-architect`) gets the core standards and an `l3io-design-review` menu item, and five engineering lenses join `bmad-review` and every thorough code review.
 
 See [l3io-arch reference](l3io-arch-reference.md) for the standards catalog, the three modes, and the wiring.
 
@@ -229,14 +228,14 @@ sequence, backups and rollback, and current deprecations.
 
 Before your first run, verify:
 
-1. BMad v7 is installed with Sofia (`bmad-agent-po`), `bmad-build-auto` and
-   `bmad-retrospective`, and `bmad setup` has run for `l3io-pm` and `l3io-util`.
+1. BMad v7 (7.0.0 or later) is installed, with method's Sofia (`bmad-agent-po`),
+   `bmad-build-auto`, `bmad-retrospective` and `tickets.py`, and `bmad setup` has run for `l3io-pm` and `l3io-util`.
 2. `/l3io-doctor wire` has run. It adds l3io's hooks to the team's `_bmad/custom/<skill>.toml`
    files — estimates on Sofia's ticket procedures, readiness checks in her validate, waves and
    lanes on her board, measurement on every build and retrospective — and never overwrites a
    team value. `/l3io-doctor unwire` removes exactly what it added.
-3. Sofia has planned an initiative: its epics and tickets exist, refined, under
-   `{output_folder}`.
+3. Sofia has planned the work — a program, an initiative or a standalone epic: its epics and
+   tickets exist, refined, under `{output_folder}`.
 4. If you are unsure what shape your project is in, run `/l3io-doctor` — with no argument it
    reports findings and proposes the right actions in order. A project coming from l3io 3.x
    should read [Upgrading](upgrading.md) first.
@@ -317,6 +316,8 @@ Partition the work with lanes; agree the file boundaries between yourselves.
 /l3io-execute                                   # the active initiative
 /l3io-execute _bmad-output/initiative-shop      # one initiative, wave by wave
 /l3io-execute _bmad-output/initiative-shop/tickets/epic-cart   # one epic
+/l3io-execute _bmad-output/program-suite        # a program, initiative by initiative
+/l3io-execute _bmad-output/epic-solo            # a standalone top-level epic
 ```
 
 It reads the store, `tickets.py status` and the waves `plan-graph.py` derives, then runs one
@@ -327,10 +328,13 @@ and merges the epic's branch. It stops and asks you only where v7 says you decid
 `plan_checkpoint` or `done_checkpoint`, a rejected retrospective, and an epic that a later wave
 waits on, which Sofia closes on your word.
 
-Each epic runs on its own branch, `l3io/<slug>`. If your project commits `_bmad/`, each epic of
-a wave also gets its own git worktree and runs at the same time as the others, up to
-`max_parallel_subagents`; if it does not, a worktree has no runnable `_bmad/`, and epics run one
-at a time. Your working tree must be clean when the run starts.
+Each epic runs on its own branch, `l3io/<slug>`, in its own git worktree, at the same time as
+the others of its wave, up to `max_parallel_subagents`. If your project ignores `_bmad/`, each
+worktree is seeded with an untracked copy of the main checkout's, so its builds read and write
+the worktree and not your checkout. Epics run one at a time in the main checkout only when a
+`_bmad/` file is neither committed nor ignored, or the initiative's `tickets.toml` is not
+committed (a worktree holds only what the branch commits); the run says which. Your working
+tree must be clean when the run starts.
 
 Every build records **actuals** beside the ticket's estimate for all five metrics — compute
 (wall-clock) hours, man-hours (a counterfactual assessed from the delivered work, not an

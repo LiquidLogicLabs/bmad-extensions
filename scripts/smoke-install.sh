@@ -521,8 +521,9 @@ check "tickets.py status prints byte-identical JSON after epic-close" \
 echo "== the unattended run's plan (Phase 4 Task 4.7) =="
 # dispatch-plan.py, from the installed l3io-execute skill, over the hand-written initiative and
 # v7's own tickets.py: once on the repo store and once with a tracker store planted. It never
-# builds; what it emits is the run. This project does not commit _bmad/, so a worktree of it
-# could run nothing, and the plan must say so and run epics one at a time.
+# builds; what it emits is the run. This project neither commits nor ignores _bmad/ (and
+# commits no tickets), so epic-worktree.py cannot seed a clean worktree from it, and the plan
+# must say so and run epics one at a time (ADR-0022's 2026-12-16 amendment).
 dispatch_py="$(find "$proj/.agents/skills/l3io-execute" "$proj/.claude/skills/l3io-execute" \
   -name dispatch-plan.py -path '*/scripts/*' 2>/dev/null | head -n 1)"
 check "the installed l3io-execute ships dispatch-plan.py" "[ -n '$dispatch_py' ]"
@@ -530,7 +531,7 @@ kinds='["sync","checkpoint-plan","build","checkpoint-done","close-epic","status-
 dplan() { (cd "$proj" && uv run --quiet "$dispatch_py" --project-root . --initiative "$init" --max-parallel 4); }
 code=0; dplan > "$work/dispatch-repo.json" || code=$?
 check "dispatch-plan runs on the repo store (exit 0)" "[ '$code' = 0 ]"
-check "... repo store, no sync step, no worktrees (_bmad/ is not committed here)" \
+check "... repo store, no sync step, no worktrees (_bmad/ neither committed nor ignored here)" \
   "jq -e '.store == \"repo\" and .sync == [] and .parallel.worktrees == false and .parallel.max == 1' '$work/dispatch-repo.json' >/dev/null"
 check "... every step is one of the seven kinds, every build is bmad-build-auto thorough" \
   "jq -e --argjson k '$kinds' '[.waves[].epics[] | (.tickets[].steps[], .close[])] | all(.kind as \$x | \$k | index(\$x)) and ([.[] | select(.kind == \"build\") | .invocation | test(\"^bmad-build-auto thorough \")] | all)' '$work/dispatch-repo.json' >/dev/null"

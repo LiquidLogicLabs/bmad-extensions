@@ -108,16 +108,17 @@ within an epic are always sequential.
 
 ### provenance
 
-Used two ways. On a story, whether its acceptance criteria carry resolving `Spec:` pointers — a
-story with no technical-AC section at all is *pre-provenance*. On a calibration sample, how the
-sample was derived: `exact`, `backout`, or `legacy`.
+How a calibration sample was derived: `exact`, `backout`, or `legacy`. (On l3io 3.x it also
+meant whether a story's acceptance criteria carried resolving `Spec:` pointers; 4.x stories
+carry none — readiness reads v7.2.1's own story template.)
 
 ### readiness
 
-A plan's gate value — **green**, **amber**, or **red**. Any red finding makes the plan red,
-which blocks execution; amber warns and continues with affected estimates marked
-low-confidence; green is clean. There is no override flag: red is cleared by fixing the findings
-or by deliberately editing the value.
+On 4.x, whether a refined story is ready to build: `spec-align.py check-pointers --story-file`,
+run inside Sofia's validate, reads the story's Description and `covers` ids, an `IF … THEN`
+requirement, its Verification rows, and a Notes `- Decision:` line (or `N/A — <reason>`) for
+interfaces, observability, security and the existing-library check. On l3io 3.x it was a
+plan's gate value — **green**, **amber**, or **red** — which 4.x no longer computes.
 
 ### sanctum
 

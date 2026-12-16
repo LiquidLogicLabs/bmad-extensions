@@ -10,7 +10,7 @@ is no sprint level (ADR-0016).
 | Skill | Role |
 |-------|------|
 | `l3io-plan` | Estimates a v7 initiative's or epic's tickets into l3io's sidecars (`estimate`), orders an initiative's epics into waves (`waves`), and partitions them across developers (`lanes`) |
-| `l3io-execute` | The unattended run over a v7 initiative or epic: one `bmad-build-auto` run per ticket, in wave order, one `bmad-retrospective` per epic, pausing at every epic gate for the user |
+| `l3io-execute` | The unattended run over a v7 program, initiative or epic: one `bmad-build-auto` run per ticket, in wave order, one `bmad-retrospective` per epic, pausing at every epic gate for the user |
 
 Shaping the plan is Sofia's: REFINE elaborates tickets, REPLAN reshapes the plan, BOARD moves
 work. `l3io-execute` has one internal mode besides the run: `epic-session`, which the
@@ -83,7 +83,7 @@ Scalars override; arrays append. The root key is `[workflow]` for both PM skills
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `max_parallel_subagents` | `4` | Maximum epics of one wave run at once, each in its own worktree and agent session. Capped at 1 by `dispatch-plan.py` when the project does not commit `_bmad/` (ADR-0022) |
+| `max_parallel_subagents` | `4` | Maximum epics of one wave run at once, each in its own worktree and agent session. Capped at 1 by `dispatch-plan.py` when a `_bmad/` file a build needs is neither committed nor ignored, or the ticket store is not committed (ADR-0022) |
 
 ## Plan Reference
 
@@ -150,7 +150,8 @@ It takes **networkx**; `pm-status.py` deliberately takes no graph library.
 
 ## Execute Reference
 
-`l3io-execute` is the unattended run over a BMad v7 initiative or epic. It plans nothing and
+`l3io-execute` is the unattended run over a BMad v7 program, initiative or epic — a standalone
+top-level `epic-<slug>` included. It plans nothing and
 reviews nothing of its own (ADR-0017): Sofia owns the tickets, `bmad-build-auto` builds and
 reviews each one, `bmad-retrospective` judges each epic.
 
@@ -164,8 +165,8 @@ steps/execute/step-04-dispatch.md  wave by wave: worktrees, one agent session pe
 steps/execute/step-05-close.md     retrospective, `done` on an accepted verdict, merge, gates, end-of-run commit
 ```
 
-Invoked as `/l3io-execute` (the active initiative), `/l3io-execute <initiative folder>` or
-`/l3io-execute <epic folder>`. An epic session — started by the orchestrator in the epic's own
+Invoked as `/l3io-execute` (the active initiative), `/l3io-execute <program or initiative
+folder>` or `/l3io-execute <epic folder>`. An epic session — started by the orchestrator in the epic's own
 worktree as `/l3io-execute epic-session` with `l3io_epic_run` in its context — runs step-04 §2–§3
 and step-05 §1–§2 for that one epic and ends with one line: `DONE — …`, `CHECKPOINT: …` or
 `BLOCKED: …`.
@@ -173,9 +174,9 @@ and step-05 §1–§2 for that one epic and ends with one line: `DONE — …`, 
 ### The run plan (`dispatch-plan.py`)
 
 `scripts/dispatch-plan.py --project-root P (--initiative D | --epic D) --max-parallel N
-[--status-json F] [--waves-json F] [--base BRANCH]` reads the store (`_bmad/custom/ticketing-store-config.toml`,
-exactly as `tickets.py`'s `store_name()` does), `tickets.py status` and `plan-graph.py waves`,
-and prints the plan as JSON. It never runs a build and writes nothing. Each step is one of seven
+[--status-json F] [--waves-json F] [--base BRANCH]` reads `tickets.py status` — whose `store`
+key names the store, polyrepo workspace stacking of `ticketing-store-config.toml` included — and
+`plan-graph.py waves`, and prints the plan as JSON. It never runs a build and writes nothing. Each step is one of seven
 kinds:
 
 | Step | When / what |
@@ -189,18 +190,23 @@ kinds:
 | `merge` | `close-commit.py state` in the main checkout, then merge `l3io/<slug>` into the base branch |
 
 A ticket already `built` is not rebuilt; it is marked `done` with the rest. A blocked ticket, or
-one that still needs Sofia's REFINE, is listed under `skipped` with the reason. A parent
-initiative is refused (exit 2): run each child initiative in turn.
+one that still needs Sofia's REFINE, is listed under `skipped` with the reason. A standalone
+epic is its own container: one wave, its retrospective and `mark` in its own folder. A program
+or parent initiative plans its initiatives in wave order (`scope: program`), each planned and
+run when its turn comes, pausing after one a later initiative waits on.
 
 ### Worktrees and parallel epics
 
-Each epic runs on `l3io/<slug>`. When git tracks `_bmad/scripts/render_skill.py`,
-`_bmad/method/scripts/tickets.py` and `_bmad/l3io-pm/scripts/pm_status/__main__.py`, each epic
-of a wave gets its own worktree beside the checkout and its own agent session, up to
-`max_parallel_subagents`. Otherwise the plan's `parallel.reason` says `_bmad/` is not committed,
-and epics run one at a time in the main checkout. Measured on the fixture: a worktree of a
-project that does not commit `_bmad/` has no `render_skill.py`, so no v7 skill renders there
-(ADR-0022, spec §13.5).
+Each epic runs on `l3io/<slug>`, in its own worktree beside the checkout and its own agent
+session, up to `max_parallel_subagents`, whenever each file a build runs from `_bmad/` —
+`scripts/render_skill.py`, `method/scripts/tickets.py` and the `frontmatter.py` beside it,
+`l3io-pm/scripts/pm_status/__main__.py` — is committed **or ignored**. `epic-worktree.py add`
+creates each worktree and copies the main checkout's ignored `_bmad/` files into it, untracked
+(`parallel.seeded`): without that copy v7.2.1 resolves `{project-root}` in the worktree to the
+main checkout, and its builds would write there. Epics run one at a time in the main checkout
+when a needed file is neither committed nor ignored (its copy would dirty the worktree), or when
+the container's `tickets/tickets.toml` is not committed (a worktree holds only what the base
+branch commits); `parallel.reason` says which (ADR-0022 and its 2026-12-16 amendment).
 
 ### Closing an epic
 
@@ -222,12 +228,14 @@ epic that a later epic only follows through `[[epic]] after` orders the waves an
 ### Not in this run
 
 The epic architecture gate and the epic-closure spec sync left `l3io-execute` with its 3.x
-phases. The gate is now `l3io-arch`'s design review on `bmad-architecture`'s
-`finalize_reviewers`, run whenever an epic's architecture is drawn or validated. The spec sync
+phases. The gate is now `l3io-arch`'s design review on `bmad-facilitate`'s
+`finalize_reviewers`, run in facilitate's Review (Standard and Thorough depth, not Quick)
+whenever Winston drafts, updates or validates an architecture document, and on demand from his
+`l3io-design-review` menu item. The spec sync
 is a `persistent_facts` entry on `bmad-retrospective` (`facts/spec-sync.md`, declared by
 `l3io-execute`): its decision records go to `docs/adr/`, and a departure from an architecture
-spec becomes a spec-reconciliation action item, which the user applies through
-`bmad-architecture`. The retrospective writes nothing but its document and the records the
+spec becomes a spec-reconciliation action item, which the user applies by asking Winston
+(`bmad-agent-architect`) to update the document; his update runs in `bmad-facilitate`. The retrospective writes nothing but its document and the records the
 user approves, so that last step is manual. Both are added by `/l3io-doctor wire`.
 
 ## Relationship to bmad-loop
@@ -241,9 +249,9 @@ package, `l3io-doctor check-deps` reports each of them under `related_present`.
 
 | Concern | `l3io-execute` | `bmad-loop` |
 |---|---|---|
-| Scope of one run | A v7 initiative or epic, in wave order | One story per invocation |
+| Scope of one run | A v7 program, initiative or epic, in wave order | One story per invocation |
 | Work queue | v7's ticket tree, through Sofia's `tickets.py` | `sprint-status.yaml` or bmad-loop's own `stories.yaml` |
-| Parallelism | Up to `max_parallel_subagents` (default 4) epics per wave, one worktree each, when the project commits `_bmad/` | Strictly sequential |
+| Parallelism | Up to `max_parallel_subagents` (default 4) epics per wave, one worktree each | Strictly sequential |
 | Review | `bmad-build-auto`'s own, invoked `thorough`; the epic's acceptance is `bmad-retrospective`'s verdict | `bmad-build-auto`'s own |
 | Estimation | Per ticket and epic across five metrics, with calibrated ratios | None |
 | Measurement | Every build bracketed by l3io's hooks; actuals in sidecars | None |
@@ -327,7 +335,7 @@ it. Sofia (`bmad-agent-po`) files, moves and closes them; l3io keeps no ledger. 
 | `epic-close` | `--project-root P --epic-dir D --retro-file F --runtime {claude,codex,copilot,other} [--model M] --man-hours H --hitl-hours H [--since ISO] [--token-rates JSON] [--tokens-input K --tokens-output K [--tokens-cache-read K]] [--session-id ID]` — the `on_complete` hook `/l3io-doctor wire` gives `bmad-retrospective`. Appends one record to `[[epic.closure_runs]]` in the epic's `l3io.toml` (the retrospective's window, `man_hours`, `hitl_hours`, tokens and verdict) and writes `[epic.closure]` as the sum of those runs and `[epic.actual]` as every ticket sidecar under `D/tickets/` plus the closure, five metrics each, `cost` derived; one part with no token count makes a sum's tokens `N/A`. The window starts at `--since`, else at the first turn of this Claude session that touched `F`, and never before this epic's previous closure run or the last build of one of its tickets in this session; under codex, copilot and other `--since` is required, and tokens are taken as `build-close` takes them. Reads `verdict` from `F`'s frontmatter into `[epic].retro_verdict`, and takes one `closure` calibration sample per epic when `[epic].estimate` exists and the verdict is `accepted` or `accepted-with-open-items`. Writes **no status** and no v7 file, then commits what it wrote as `chore(l3io): epic close <slug>`, leaving the retrospective document as it was. Exit 2 on usage (a missing or unknown verdict, a document naming another epic, no window) with nothing written, 3 when `F` does not exist, 1 when the commit failed |
 | `set-actual` extras | `--no-events` skips the verb's own `actual` event; `--session-id ID` stamps it. Records no calibration sample (a sample pairs an actual with the estimate made before the build: `build-close`'s). Refuses a `--cost*` flag (exit 2), and under `--runtime claude` refuses `--tokens-na` |
 | `add-test-run` | `--project-root P --plan-file F`, plus `--command CMD --exit-code N` — appends `{command, exit_code}` to `completion_evidence.test_runs` and derives `completion_evidence.tests_passing` from the **last run of each distinct command** (the full history is kept, so a failing run you then fixed is superseded by its passing re-run). `tests_passing` has no other writer |
-| `report` | `--project-root P --initiative-dir D` + optional `--status-json F`, `--format {tree,json,md}`, `--out FILE`, `--watch SECS`, `--stall-minutes M` (default 15) — the progress view over a BMad v7 initiative: v7's `tickets.py status` (from `F`, else the installed `_bmad/method/scripts/tickets.py`) plus each epic's lane, estimates and per-ticket actuals from l3io's sidecars. A build whose bracket is still open in `{output_folder}/l3io/.inflight/` past `--stall-minutes` is reported as stalled. Read-only unless `--out` is given |
+| `report` | `--project-root P --initiative-dir D` + optional `--status-json F`, `--format {tree,json,md}`, `--out FILE`, `--watch SECS`, `--stall-minutes M` (default 15) — the progress view over a BMad v7 initiative (a standalone epic is reported as its one epic; a program or parent initiative as the roll-up of each child initiative's report): v7's `tickets.py status` (from `F`, else the installed `_bmad/method/scripts/tickets.py`) plus each epic's lane, estimates and per-ticket actuals from l3io's sidecars. A build whose bracket is still open in `{output_folder}/l3io/.inflight/` past `--stall-minutes` is reported as stalled. Read-only unless `--out` is given |
 | `dispatch` | `--state-root --event {open,close} --agent NAME` + optional node keys and `--session-id` — records a subagent dispatch open/close into `events.jsonl`. On v7, `build-open`/`build-close` record each build's pair themselves |
 | `notice` | `--state-root --key KEY` — records a one-time-ever advisory notice in `{state-root}/.notices.yaml` under flock, keyed on `KEY` alone. Not session-scoped: there is no cross-invocation session identifier available (`{session_id}` is bound fresh per skill invocation and no `notice` caller is ever a dispatched subagent that could inherit one), so a per-session key would never repeat — this fires at most once **ever** per project, per key, which is correct for an advisory whose trigger condition (an absent config section) is itself a permanent state until the project is configured. Exit `0` = not yet emitted for `KEY` (and now recorded); exit `1` = already emitted — permanently, for that key; exit `2` = a usage error (blank `--key`) **or** an unexpected failure while recording (lock/I/O) — deliberately never `1`, so a crash can never be mistaken for the harmless "already said" outcome and silently swallowed. Advisory only on the READ side: a damaged or unparseable `.notices.yaml` is treated as empty rather than blocking the caller, but a failure actually writing it is reported, not treated as success. No pruning — a project's set of distinct notice keys stays small by construction |
 | `sync-agent-instructions` | `--runtime {claude,codex,copilot,other} --project-root P [--body-file F] [--version V] (--apply \| --remove \| --check)` — creates, replaces or removes the marker-wrapped l3io block in the running harness's AI instruction file (`CLAUDE.md`, `.github/copilot-instructions.md`, or `AGENTS.md`), never a file for a harness that is not running and never deleting the file. **Two halves, and both are load-bearing:** it never CREATES a block in another harness's file — an `AGENTS.md` with no block of ours is left byte-identical, even when it exists with other content — and it always REFRESHES one already there, because that block carries our marker and our version, so a stale copy of our own instructions is not neutrality. It refreshes rather than removes, since a project may still use the other harness; `--remove` strips the block from every file that has one. The read-modify-write runs under a lock on `_bmad/.agent-instructions.lock`. Exit `0` = acted or already correct; exit `1` = `--check` found no block; exit `2` = usage error, an undecodable file, or ambiguous markers (nothing written); exit `3` = this harness's block is current but ANOTHER harness's file holds a stale copy, naming the file and both versions — `--apply` repairs it. A block elsewhere does not satisfy exit 1 for this harness |
