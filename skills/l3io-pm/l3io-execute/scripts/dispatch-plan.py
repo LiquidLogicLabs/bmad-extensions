@@ -8,20 +8,28 @@
     dispatch-plan.py --project-root P (--initiative D | --epic D) --max-parallel N
                      [--status-json F] [--waves-json F] [--base BRANCH]
 
-It reads what v7 already knows -- the store a project uses, `tickets.py status` for the
-initiative, and the waves l3io-plan's `plan-graph.py waves` derives from it -- and prints one
-JSON object saying which `bmad-build-auto` runs happen in which order, where each epic is
-closed, and where the run stops for the user. It never runs a build, writes nothing, and
-calls no tracker: the orchestrator executes the plan step by step
+It reads what v7 already knows -- `tickets.py status` for the container, which also names
+the store the project uses, and the waves l3io-plan's `plan-graph.py waves` derives from it --
+and prints one JSON object saying which `bmad-build-auto` runs happen in which order, where
+each epic is closed, and where the run stops for the user. It never runs a build, writes
+nothing, and calls no tracker: the orchestrator executes the plan step by step
 (`steps/execute/step-04-dispatch.md`, `step-05-close.md`).
 
-    {"store", "scope", "initiative", "base", "parallel": {"worktrees", "max", "reason"},
-     "next", "sync": [...],
+`--initiative` takes any top-level container v7.2.1 knows: an initiative, a standalone
+`epic-<slug>` under `{output_folder}` (one epic, built as one wave), or a program or parent
+initiative, whose plan is its child initiatives in wave order (`scope: program`), each then
+planned and run on its own. `--epic` takes an epic of an initiative, or a standalone epic.
+
+    {"store", "scope", "initiative", "base",
+     "parallel": {"worktrees", "seeded", "max", "reason"}, "next", "sync": [...],
      "waves": [{"n", "wave", "epics": [{"slug", "folder", "root", "worktree", "branch",
-                                       "tickets": [{"ref", "steps": [...]}],
+                                       "worktree_add", "tickets": [{"ref", "steps": [...]}],
                                        "close": [...]}],
                 "pause_after": [...]}],
      "gates": [...], "skipped": [{"epic", "ref", "reason"}]}
+
+    scope program: {"store", "scope", "initiative", "base", "initiatives": [{"slug",
+     "folder", "wave", "pause_after"}], "gates": [...], "skipped": [...]}
 
 Each step is one of seven kinds, and no other exists (ADR-0017: review is
 `bmad-build-auto`'s own, run `thorough`; the run adds no review, fix loop or story prep):
@@ -33,16 +41,18 @@ Each step is one of seven kinds, and no other exists (ADR-0017: review is
     close-epic       `bmad-retrospective -H <slug>`, then commit its document
     status-done      repo: `tickets.py mark <ref> done`, then commit the plan;
                      tracker: the store's `write` to done, then `mirror` (never `mark`,
-                     which a tracker store refuses, tickets.py:1288)
+                     which a tracker store refuses: `cmd_mark`'s StoreRefusal)
     merge            commit the main checkout's project state, then merge the epic branch
 
-The store is read exactly as `tickets.py`'s `store_name()` reads it (:780-793). A worktree per
-epic is planned only when git tracks the `_bmad/` files a build needs: a worktree is a
-checkout of the commit, so a project that does not commit `_bmad/` gets a worktree in which
-`bmad-build-auto` cannot even render. Such a project runs its epics one at a time, each on
-its own branch in the main checkout.
+The store is the `store` key of `tickets.py status`, so it is v7's own answer, workspace
+stacking of `ticketing-store-config.toml` included. A worktree per epic is planned whenever
+each `_bmad/` file a build needs is either committed or ignored by git: a committed file is
+in every worktree, and an ignored one is copied into each new worktree by
+`epic-worktree.py add`, untracked (ADR-0022's 2026-12-16 amendment). A file that is neither
+would make that copy a change in the worktree, which `bmad-build-auto` refuses, so such a
+project runs its epics one at a time, each on its own branch in the main checkout.
 
-Exit 0, or 2 on usage (including a parent initiative: run each child initiative).
+Exit 0, or 2 on usage.
 """
 from __future__ import annotations
 
@@ -51,17 +61,17 @@ import json
 import os
 import subprocess
 import sys
-import tomllib
 
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STORE_CONFIG = ("_bmad", "custom", "ticketing-store-config.toml")
 TICKETS_PY = ("_bmad", "method", "scripts", "tickets.py")
 PLAN_GRAPH = ("_bmad", "l3io-pm", "scripts", "plan-graph.py")
 # What a build in a worktree runs from that worktree's own `_bmad/`: v7's renderer (SKILL.md
-# of every v7 skill), Sofia's tickets.py (`mark`, `find`) and our hooks' pm_status.
+# of every v7 skill), method's tickets.py (`mark`, `find`) with the frontmatter.py it imports
+# from beside itself, and our hooks' pm_status.
 WORKTREE_NEEDS = (("_bmad", "scripts", "render_skill.py"), TICKETS_PY,
+                  ("_bmad", "method", "scripts", "frontmatter.py"),
                   ("_bmad", "l3io-pm", "scripts", "pm_status", "__main__.py"))
 SKIPPED_STATES = ("done", "dropped")
 
@@ -69,17 +79,6 @@ SKIPPED_STATES = ("done", "dropped")
 def die(msg: str) -> None:
     sys.stderr.write(f"dispatch-plan.py: {msg}\n")
     sys.exit(2)
-
-
-def store_name(project_root: str) -> str:
-    """`tickets.py`'s `store_config`/`store_name` at the pin (:780-793)."""
-    path = os.path.join(project_root, *STORE_CONFIG)
-    if not os.path.isfile(path):
-        return "repo"
-    with open(path, "rb") as fh:
-        tickets = tomllib.load(fh).get("tickets", {})
-    store = tickets.get("store", "repo") if isinstance(tickets, dict) else "repo"
-    return store if isinstance(store, str) and store else "repo"
 
 
 def git(root: str, *argv) -> subprocess.CompletedProcess:
@@ -92,16 +91,50 @@ def in_git(root: str) -> bool:
 
 
 def worktrees_runnable(root: str) -> tuple:
-    """(True, why) when every file a build needs is committed, so a worktree carries it."""
+    """(runnable, seeded, why). Runnable when each file a build needs is committed (every
+    worktree has it) or ignored (`epic-worktree.py add` copies it in, untracked); `seeded`
+    when at least one is the latter."""
     if not in_git(root):
-        return False, "the project is not a git repository, so there are no worktrees"
-    missing = [os.path.join(*p) for p in WORKTREE_NEEDS
-               if git(root, "ls-files", "--error-unmatch", "--", os.path.join(*p)).returncode]
-    if missing:
-        verb = "is" if len(missing) == 1 else "are"
-        return False, (f"{', '.join(missing)} {verb} not committed, so a git worktree has no "
-                       "runnable _bmad/; epics run one at a time in the main checkout")
-    return True, "_bmad/ is committed, so each epic runs in its own git worktree"
+        return False, False, "the project is not a git repository, so there are no worktrees"
+    seeded, stuck = [], []
+    for p in (os.path.join(*n) for n in WORKTREE_NEEDS):
+        if not git(root, "ls-files", "--error-unmatch", "--", p).returncode:
+            continue
+        if os.path.isfile(os.path.join(root, p)) and not git(root, "check-ignore", "-q",
+                                                             "--", p).returncode:
+            seeded.append(p)
+        else:
+            stuck.append(p)
+    if stuck:
+        verb = "is" if len(stuck) == 1 else "are"
+        return False, False, (f"{', '.join(stuck)} {verb} neither committed nor ignored, so "
+                              "a copy in a git worktree would dirty it; epics run one at a "
+                              "time in the main checkout")
+    if seeded:
+        return True, True, ("_bmad/ is not committed, so each epic's worktree is seeded with "
+                            "an untracked copy of the main checkout's (epic-worktree.py add)")
+    return True, False, "_bmad/ is committed, so each epic runs in its own git worktree"
+
+
+def container_kind(status: dict) -> str:
+    """`program` (initiatives), `initiative` (epics) or `epic` (a standalone top-level epic:
+    v7.2.1 prints its `tickets` and no `epics`), from `tickets.py status`."""
+    if isinstance(status.get("initiatives"), list):
+        return "program"
+    if isinstance(status.get("epics"), list):
+        return "initiative"
+    if status.get("container_type") == "epic":
+        return "epic"
+    die(f"tickets.py status of {status.get('folder')} lists neither initiatives, epics nor "
+        "an epic's tickets")
+    return ""
+
+
+def child_folder(parent: str, name: str) -> str:
+    """A program's (or parent initiative's) child: nested in its `tickets/` folder, else the
+    legacy sibling of the parent, as `tickets.py` looks for it."""
+    nested = os.path.join(parent, "tickets", name)
+    return nested if os.path.isdir(nested) else os.path.join(os.path.dirname(parent), name)
 
 
 def run_json(argv: list, stdin: str | None = None) -> dict:
@@ -149,8 +182,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="the command plan of one l3io-execute run")
     ap.add_argument("--project-root", required=True)
     scope = ap.add_mutually_exclusive_group(required=True)
-    scope.add_argument("--initiative", help="an initiative folder")
-    scope.add_argument("--epic", help="one epic folder, <initiative>/tickets/epic-<slug>")
+    scope.add_argument("--initiative", help="a container folder: an initiative, a program "
+                       "or parent initiative, or a standalone top-level epic")
+    scope.add_argument("--epic", help="one epic folder, <initiative>/tickets/epic-<slug>, or "
+                       "a standalone top-level epic")
     ap.add_argument("--max-parallel", type=int, required=True)
     ap.add_argument("--status-json", help="tickets.py status output (default: run it)")
     ap.add_argument("--waves-json", help="plan-graph.py waves output (default: run it)")
@@ -164,30 +199,39 @@ def main() -> int:
     if args.epic:
         epic_dir = os.path.realpath(args.epic)
         only = os.path.basename(epic_dir)
-        initiative = os.path.dirname(os.path.dirname(epic_dir))
+        # An epic of an initiative sits in its `tickets/` folder; a standalone epic is its own
+        # container, and two levels up from it is no initiative at all.
+        nested = os.path.basename(os.path.dirname(epic_dir)) == "tickets"
+        initiative = os.path.dirname(os.path.dirname(epic_dir)) if nested else epic_dir
     else:
         initiative = os.path.realpath(args.initiative)
-    store = store_name(root)
     tickets_py = os.path.join(root, *TICKETS_PY)
-    synced = ["--synced"] if store != "repo" else []
 
     status = (read_json(args.status_json) if args.status_json else
               run_json([*uv(tickets_py), "--project-root", root, "status", initiative]))
-    if "initiatives" in status:
-        die(f"{initiative} is a parent initiative; run each child initiative in turn, in the "
-            "order `plan-graph.py waves` gives them")
+    store = status.get("store") if isinstance(status.get("store"), str) else ""
+    store = store or "repo"
+    synced = ["--synced"] if store != "repo" else []
+    kind = container_kind(status)
     if args.waves_json:
         waves = read_json(args.waves_json)
     else:
         waves = run_json([*uv(os.path.join(root, *PLAN_GRAPH)), "waves", "--status-json", "-"],
                          stdin=json.dumps(status))
 
-    parallel_ok, why = worktrees_runnable(root)
     git_ok = in_git(root)
-    width = args.max_parallel if parallel_ok else 1
     base = args.base or (git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
                          if git_ok else None)
+    if kind == "program":
+        if only is not None:
+            die(f"{initiative} is a program; --epic names an epic")
+        return emit_program(initiative, store, base, status, waves)
+    if kind == "epic":
+        only = only or os.path.basename(initiative)
+    parallel_ok, seeded, why = worktrees_runnable(root)
+    width = args.max_parallel if parallel_ok else 1
     close_commit = os.path.join(HERE, "close-commit.py")
+    epic_worktree = os.path.join(HERE, "epic-worktree.py")
     rel_init = os.path.relpath(initiative, root)
 
     def next_cmd(at: str) -> str:
@@ -224,7 +268,7 @@ def main() -> int:
                         if parallel_ok else None)
             at = worktree or root
             folder = os.path.join(at, rel_init)
-            epic_folder = os.path.join(folder, "tickets", slug)
+            epic_folder = folder if kind == "epic" else os.path.join(folder, "tickets", slug)
             tickets, done_refs = [], []
             for t in ticket_order(rows):
                 ref = str(t["ref"])
@@ -275,6 +319,11 @@ def main() -> int:
             planned.append({"slug": slug, "folder": epic_folder, "root": at,
                             "worktree": worktree,
                             "branch": f"l3io/{slug}" if git_ok else None,
+                            "worktree_add": (" ".join([*uv(epic_worktree), "add",
+                                                       "--project-root", root, "--worktree",
+                                                       worktree, "--branch", f"l3io/{slug}",
+                                                       "--base", base])
+                                             if worktree else None),
                             "tickets": tickets, "close": close})
         for group in batches(planned, width):
             if not group:
@@ -287,10 +336,31 @@ def main() -> int:
 
     plan = {"store": store, "scope": "epic" if only else "initiative",
             "initiative": initiative, "base": base,
-            "parallel": {"worktrees": parallel_ok, "max": width, "reason": why},
+            "parallel": {"worktrees": parallel_ok, "seeded": seeded, "max": width,
+                         "reason": why},
             "next": next_cmd(root),
             "sync": [sync_step(root)] if store != "repo" else [],
             "waves": out_waves, "gates": gates, "skipped": skipped}
+    sys.stdout.write(json.dumps(plan, indent=2) + "\n")
+    return 0
+
+
+def emit_program(program: str, store: str, base, status: dict, waves: dict) -> int:
+    """A program's (or parent initiative's) plan: its child initiatives, one at a time, in
+    wave order. Each child is planned on its own when its turn comes, from the tree as the
+    children before it left it; the run pauses after a child a later one waits on, because
+    `tickets.py` holds the dependent until that initiative reads `done`, the user's call."""
+    if waves.get("error"):
+        die(f"{program}: {waves['error']}")
+    gates = list(waves.get("gates", []))
+    folders = {str(r.get("slug")): str(r.get("folder") or r.get("slug"))
+               for r in status.get("initiatives", []) if isinstance(r, dict)}
+    children = [{"slug": slug, "folder": child_folder(program, folders.get(slug, slug)),
+                 "wave": w["n"], "pause_after": slug in gates}
+                for w in waves.get("waves", []) for slug in w["epics"]]
+    skipped = [{"initiative": slug, "reason": "done"} for slug in waves.get("done", [])]
+    plan = {"store": store, "scope": "program", "initiative": program, "base": base,
+            "initiatives": children, "gates": gates, "skipped": skipped}
     sys.stdout.write(json.dumps(plan, indent=2) + "\n")
     return 0
 

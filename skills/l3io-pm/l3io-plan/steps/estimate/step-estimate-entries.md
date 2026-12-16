@@ -9,10 +9,11 @@ Uses `{pm_status}` and `{model}` from `steps/shared/step-00-activate.md`.
 
 ## 1. Which folders
 
-- The user named a folder: use it. An **epic** folder is `<initiative>/tickets/epic-<slug>`
-  (it holds `epic-<slug>.md` and a `tickets/` folder). An **initiative** folder holds
-  `<name>.md` and `tickets/tickets.toml`; its epics are the `epic-*` folders under its
-  `tickets/`.
+- The user named a folder: use it. An **epic** folder is `<initiative>/tickets/epic-<slug>`,
+  or a standalone `epic-<slug>` directly under `{output_folder}` (either holds
+  `epic-<slug>.md` and a `tickets/` folder). An **initiative** folder holds `<name>.md` and
+  `tickets/tickets.toml`; its epics are the `epic-*` folders under its `tickets/`. A
+  **program** holds initiatives in its `tickets/` folder: estimate each one's epics.
 - No folder named: use the active initiative, the one Sofia is working in. If you cannot
   tell which that is, ask, naming the initiative folders under `{output_folder}`.
 

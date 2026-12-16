@@ -1,9 +1,8 @@
 # Step 02: Resolve the store, the scope and the run plan
 
 This step decides what the run builds, in which order, and where. It writes nothing but the
-commit of l3io's own project state (§2). Everything it decides comes from v7: the store from
-`_bmad/custom/ticketing-store-config.toml`, the tickets from `tickets.py status`, and the order
-from `plan-graph.py waves`. `dispatch-plan.py` turns those into the plan the rest of the run
+commit of l3io's own project state (§2). Everything it decides comes from v7: the store and the
+tickets from `tickets.py status`, and the order from `plan-graph.py waves`. `dispatch-plan.py` turns those into the plan the rest of the run
 follows; it never runs a build.
 
 ## 1. Parse the scope
@@ -12,9 +11,11 @@ Inspect the text that follows `/l3io-execute`:
 
 | Argument | Scope | Bind |
 |---|---|---|
-| none | the active initiative (`core.active_initiative` from the config resolved in step-00) | `{scope_flag}` = `--initiative {initiative_dir}` |
+| none | the active container (`core.active_initiative` from the config resolved in step-00: an initiative, a program's child initiative, or a standalone epic) | `{scope_flag}` = `--initiative {initiative_dir}` |
 | an initiative folder | that initiative | `{scope_flag}` = `--initiative <folder>` |
-| an epic folder (`<initiative>/tickets/epic-<slug>`) | that epic alone | `{scope_flag}` = `--epic <folder>` |
+| a program folder (`program-<slug>`), or a parent initiative | its initiatives, one at a time, in wave order (§4a) | `{scope_flag}` = `--initiative <folder>` |
+| a standalone top-level epic (`epic-<slug>` directly under `{output_folder}`) | that epic, as one wave | `{scope_flag}` = `--initiative <folder>` |
+| an epic folder of an initiative (`<initiative>/tickets/epic-<slug>`) | that epic alone | `{scope_flag}` = `--epic <folder>` |
 
 A folder is resolved against `{project-root}`, then against `{output_folder}`. With no argument
 and no active initiative, or with a folder that does not exist, output:
@@ -23,14 +24,15 @@ and no active initiative, or with a folder that does not exist, output:
 Usage:
   /l3io-execute                      — run the active initiative
   /l3io-execute <initiative folder>  — run one initiative, wave by wave
-  /l3io-execute <epic folder>        — run one epic
+  /l3io-execute <program folder>     — run a program's initiatives in their order
+  /l3io-execute <epic folder>        — run one epic, standalone or an initiative's
 ```
 
 BLOCKED: no initiative to run — name a folder, or set active_initiative.
 
-A parent initiative (one whose `tickets/tickets.toml` lists `[[initiative]]`) is run one child
-initiative at a time, in the order `plan-graph.py waves` gives over it; `dispatch-plan.py`
-refuses it whole, with exit 2, and says so.
+A program (`type: program`, its initiatives nested in its `tickets/` folder) or a parent
+initiative (one whose `tickets/tickets.toml` lists `[[initiative]]`) is run one child initiative
+at a time, in the order `plan-graph.py waves` gives over it: §4a.
 
 ## 2. Start from a clean main checkout
 
@@ -76,7 +78,8 @@ uv run {skill-root}/scripts/dispatch-plan.py --project-root {project-root} {scop
 ```
 
 Keep the JSON it prints as `{run_plan}` for the rest of the run. Exit 2 is a usage error and is
-reported as printed. Then print a summary, one line each:
+reported as printed. When `{run_plan}.scope` is `program`, go to §4a. Otherwise print a
+summary, one line each:
 
 ```
 Store: {store}    Waves: <count>    Gates: <gates, or none>
@@ -84,9 +87,28 @@ Worktrees: {parallel.worktrees} — {parallel.reason}
 Skipped: <each skipped ref or epic, with its reason>
 ```
 
-`parallel.reason` matters: a project that does not commit `_bmad/` gets a worktree with no
-runnable `_bmad/`, so its epics run one at a time in the main checkout, and the user should
-know why the run is serial.
+`parallel.reason` matters. A project that commits `_bmad/` gets a worktree per epic as it is;
+one that ignores it gets each worktree seeded with an untracked copy of the main checkout's
+(`parallel.seeded`), because without one v7 resolves `{project-root}` in the worktree to the
+main checkout and its builds would write there (ADR-0022). Only a `_bmad/` file that is
+neither committed nor ignored forces a serial run in the main checkout, and the user should
+know why.
+
+### 4a. A program
+
+`{run_plan}.initiatives` lists the program's initiatives in the order they may run, each with
+its `folder`. Print them, one line each with its wave, and `[gate]` on each whose
+`pause_after` is true. Then, for each initiative in turn: bind `{scope_flag}` = `--initiative
+<its folder>`, run §4 again for it, and carry out §5 and steps 03–05 for that plan to its end.
+After an initiative whose `pause_after` is true, stop for the user: a later initiative waits
+for it to read `done`, which Sofia sets on the user's word.
+
+```
+CHECKPOINT: {slug} is built — mark it done (Sofia) before the program's next initiative starts?
+```
+
+On approval, continue with the next initiative; on refusal, stop the run. An initiative listed
+under `skipped` is done already and is not run.
 
 ## 5. Ownership
 

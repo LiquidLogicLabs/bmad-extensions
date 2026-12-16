@@ -63,7 +63,9 @@ For each epic that ended `DONE`, in the orchestrator:
    ```
 
 3. With a worktree, remove it and the merged branch: `git -C {project-root} worktree remove
-   {worktree}`, then `git -C {project-root} branch -d {branch}`.
+   {worktree}`, then `git -C {project-root} branch -d {branch}`. The seeded `_bmad/` copy goes
+   with the worktree: git counts no ignored file against a clean one, so no `--force` is
+   needed, and none is used.
 
 On a merge conflict, abort the merge (`git merge --abort`), leave the branch and its worktree,
 and stop the run:

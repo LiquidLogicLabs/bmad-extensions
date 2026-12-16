@@ -24,8 +24,10 @@ scan epics, and the two must not get the same answer.
 
 Lanes are on a BMad v7 initiative's epics, one lane per epic, recorded as `[epic.<slug>] lane`
 in l3io's own `l3io.toml` beside the initiative's `tickets.toml`; v7's files are never written.
-Use the initiative the user named, else the active one Sofia is working in; a parent
-initiative has no lanes of its own, so ask which of its initiatives.
+Use the initiative the user named, else the active one Sofia is working in. A program or
+parent initiative has no lanes of its own: run this section once for each initiative it holds
+(a program's sit in its `tickets/` folder), and report each under its own heading. A
+standalone top-level epic is one lane's whole work: say so and stop.
 
 ```bash
 uv run {project-root}/_bmad/method/scripts/tickets.py --project-root {project-root} status <initiative> \

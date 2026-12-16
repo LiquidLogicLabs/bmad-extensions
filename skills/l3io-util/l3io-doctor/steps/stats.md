@@ -19,34 +19,36 @@ whenever there is at least one ticket not `done` or `dropped`.
 Load config same as described under On Activation in `SKILL.md`.
 
 The work-item tree is v7's: Sofia (`bmad-agent-po`) owns it, and `{tickets_py}` is the script
-v7 installs with her. If `{tickets_py}` does not exist, there is no tree to report on — print
+v7 installs with method. If `{tickets_py}` does not exist, there is no tree to report on — print
 `Sofia (bmad-agent-po) is not set up in this project — no initiatives to report on.` in place
 of Step ST2's output and continue with Step ST3.
 
 Which initiatives:
 
-- The user named an initiative folder: that one, resolved against `{project-root}`, then
-  against `{output_folder}`.
-- None named: every initiative under `{output_folder}` — each folder holding a
-  `tickets/tickets.toml` beside its `<name>.md`:
+- The user named a folder — a program, an initiative (a program's child included) or a
+  standalone epic: that one, resolved against `{project-root}`, then against `{output_folder}`.
+- None named: every top-level container under `{output_folder}`, listed as `tickets.py` lists
+  them (`top_level_containers`) — each `program-*`, `initiative-*` or standalone `epic-*`
+  folder directly under it holding its own `<name>.md`:
   ```bash
-  find {output_folder} -mindepth 3 -maxdepth 3 -path '*/tickets/tickets.toml' 2>/dev/null \
-    | sed 's#/tickets/tickets.toml$##' | sort
+  for d in {output_folder}/program-* {output_folder}/initiative-* {output_folder}/epic-*; do
+    [ -f "$d/$(basename "$d").md" ] && echo "$d"
+  done 2>/dev/null
   ```
 - None found → print `No initiatives under {output_folder} — nothing to report.` in place of
   Step ST2's output and continue with Step ST3.
 
-An epic folder (`<initiative>/tickets/epic-<slug>`) has no report of its own: say so and use
-the initiative that holds it.
+An epic inside an initiative (`<initiative>/tickets/epic-<slug>`) has no report of its own:
+say so and use the initiative that holds it. A standalone top-level epic does.
 
 **Step ST2 — Progress per initiative**
 
 Do not walk the tree by hand. `tickets.py` is the only reader of v7's tree and `pm-status.py`
 the only reader of l3io's sidecars; a second walk here would drift from both. For each
-initiative:
+folder listed in Step ST1:
 
 ```bash
-uv run {pm_status} report --project-root {project-root} --initiative-dir <initiative> --format tree
+uv run {pm_status} report --project-root {project-root} --initiative-dir <folder> --format tree
 ```
 
 This is read-only: `report` writes only when `--out` is passed, and it is not passed here. It
@@ -56,9 +58,10 @@ output verbatim — re-rendering it by hand would drift from the tool's own view
 epic with its status, lane and built count, the tickets not yet `done`, totals, actual spend,
 and any `Problems (tickets.py)` or `STALLED BUILD` block.
 
-- **Exit 2 naming a parent initiative** → its member initiatives are reported on their own;
-  skip it without a message when the member list was discovered above, and when the user named
-  it, report each initiative its `tickets/tickets.toml` lists.
+- **A program or parent initiative** → its report rolls up every child initiative, each
+  under its own heading. A child that is also a top-level folder (a parent initiative's
+  `[[initiative]]` in the sibling layout that predates v7.2.1) is already in that roll-up:
+  skip its own report.
 - **Any other non-zero exit** → print the message under that initiative's heading and continue
   with the next one.
 
@@ -68,7 +71,7 @@ and any `Problems (tickets.py)` or `STALLED BUILD` block.
   now" during a run:
   ```
   For a live view during a run: uv run {pm_status} report --project-root {project-root} \
-    --initiative-dir <initiative> --watch 15
+    --initiative-dir <folder> --watch 15
   ```
 - If the tree contains `STALLED BUILD`, add for each entry: `{ticket} has had a build open for
   {N}m with no close — the run hung or died before its On Complete ran. Check that session;

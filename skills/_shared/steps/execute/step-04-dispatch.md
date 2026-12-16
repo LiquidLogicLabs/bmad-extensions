@@ -11,11 +11,20 @@ length is already capped at `{run_plan}.parallel.max`. Finish every epic of a wa
 closed and merged (step 05) — before starting the next one.
 
 **When `parallel.worktrees` is true**, each epic gets its own worktree, on its own branch, made
-from `{run_plan}.base`:
+from `{run_plan}.base`, by running the epic's `worktree_add` command:
 
 ```bash
-git -C {project-root} worktree add -b {branch} {worktree} {base}
+uv run {skill-root}/scripts/epic-worktree.py add --project-root {project-root} \
+  --worktree {worktree} --branch {branch} --base {base}
 ```
+
+It creates the worktree and copies into it the main checkout's `_bmad/` files that git
+ignores (personal `*.user.toml` files, or all of `_bmad/` in a project that ignores it), so
+the nearest `_bmad/` above the worktree is its own and v7 resolves `{project-root}` and
+`{output_folder}` inside it. The copy stays ignored, so the worktree is clean. Exit 1 means a
+copied file is not ignored on `{base}`; it has undone the worktree and named the paths: run
+this wave's epics here, one at a time, as for `parallel.worktrees` false. Exit 2 is a path or
+branch that already exists: report it as §5 of step 02 does.
 
 Then run each epic of the wave as **its own agent session**, rooted in its worktree, all at
 once. A separate session is what keeps two epics' measurements apart: l3io's build bracket is

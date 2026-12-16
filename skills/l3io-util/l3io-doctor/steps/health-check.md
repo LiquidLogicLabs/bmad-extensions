@@ -241,18 +241,22 @@ uv run {skill-root}/scripts/report-version.py --project-root {project-root} --fo
   `version` mode reports; it is not this check's finding
 
 **Check 19 — Initiative progress (v7)**
-Run only if `{tickets_py}` exists — it is v7's, installed with Sofia. List the initiatives:
-every folder under `{output_folder}` holding a `tickets/tickets.toml` beside its `<name>.md`.
+Run only if `{tickets_py}` exists — it is v7's, installed with method. List the top-level
+containers exactly as `tickets.py` does (`top_level_containers`): every `program-*`,
+`initiative-*` or standalone `epic-*` folder directly under `{output_folder}` holding its own
+`<name>.md`. Nothing deeper is listed: a program's initiatives sit in its `tickets/` folder and
+its report rolls them up, and an initiative's report holds its epics.
 
 ```bash
-find {output_folder} -mindepth 3 -maxdepth 3 -path '*/tickets/tickets.toml' 2>/dev/null \
-  | sed 's#/tickets/tickets.toml$##' | sort
+for d in {output_folder}/program-* {output_folder}/initiative-* {output_folder}/epic-*; do
+  [ -f "$d/$(basename "$d").md" ] && echo "$d"
+done 2>/dev/null
 ```
 
-For each initiative folder printed:
+For each folder printed:
 
 ```bash
-uv run {pm_status} report --project-root {project-root} --initiative-dir <initiative> --format json; echo "exit=$?"
+uv run {pm_status} report --project-root {project-root} --initiative-dir <folder> --format json; echo "exit=$?"
 ```
 
 `report` runs `tickets.py status` itself and joins l3io's sidecars, the event log and the
@@ -264,11 +268,13 @@ build spool; it writes nothing without `--out`.
   only: whether to re-run the ticket is the user's call
 - `problems` non-empty → report only · print each line as `tickets.py` wrote it. The tree is
   v7's; the fix is Sofia's (BOARD, REFINE)
-- exit 2 naming a parent initiative → not a finding; its member initiatives are listed
-  separately and reported on their own
+- a program's or parent initiative's report holds each child's under `initiatives`; read its
+  `problems` and `stalled_dispatches` (they already include the children's). A child that is
+  also a top-level folder — a parent initiative's `[[initiative]]` in the sibling layout that
+  predates v7.2.1 — is already in that roll-up: skip its own report, do not count it twice
 - any other non-zero exit → report the message as Check 19's result for that initiative and
   continue
-- no initiative found, `{tickets_py}` absent, or every initiative clean → ✓
+- no container found, `{tickets_py}` absent, or every container clean → ✓
 
 **Check 20 — l3io 3.x data awaiting migration**
 Run only if `{project-root}/_bmad/l3io-util/scripts/migrate-engine.py` exists (`bmad setup
