@@ -2,6 +2,206 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [4.0.0](https://github.com/LiquidLogicLabs/bmad-extensions/compare/3.7.2...4.0.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **l3io-pm:** retire pm_status's 3.x address and the migration-only verbs
+* **l3io-util:** retire migrate-state and redrive; Check 20 points at bmad migrate
+* **l3io-sec:** threat-analysis.md no longer carries the lens checks
+inline; they live in scripts/lenses/.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **l3io-arch:** the standards are at scripts/standards/standards-*.md;
+a team file naming references/standards-*.md must be repointed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **l3io-pm:** the eight issues verbs, issues.yaml/issues-resolved.yaml
+and spec-align's ledger subcommands are gone; deferred work is a ticket in
+v7's backlog/.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **l3io-pm:** /l3io-plan without a mode, /l3io-plan reorg and the six
+doctor modes are gone, and so are sixteen pm-status.py verbs; see
+docs/upgrading.md.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **l3io-pm:** /l3io-execute takes an initiative or epic folder, not E001/E001-S01;
+max_fix_iterations, max_turns_per_story, epic_lock_ttl_minutes, spec_alignment and
+spec_paths leave l3io-execute's customize.toml; pm-status.py loses sync-story-doc and
+archive-epic (use move-epic --to archived); bmad-build-auto, bmad-retrospective and
+bmad-agent-po are required.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **infra:** l3io-pm skills stop on any install without BMad v7;
+pm_status must be installed by `bmad setup`; the `self-install` verb
+and the `check-pm-status` doctor mode are removed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **infra:** the skills no longer run pm_status from
+_bmad/scripts/pm-status/. A project must run bmad setup for each
+installed module before any l3io-pm or l3io-doctor run.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **infra:** the skills no longer read core.user_name,
+core.communication_language or core.document_output_language, and
+init-sanctum.py no longer accepts --user-name or
+--communication-language.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **infra:** module.yaml, assets/module.yaml, module-help.csv and the
+skills/module.yaml marker are deleted. BMad 6.x's installer can no longer
+discover or configure these modules from this branch; install with
+`npx skills add` and `bmad setup <code>` on BMad v7.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+* **l3io-pm:** /l3io-help, /l3io-sync, /l3io-setup and the deprecated
+forwarders /l3io-pm-execute, /l3io-pm-plan, /l3io-pm-help and
+/l3io-pm-sync are no longer shipped. Use /l3io-execute and /l3io-plan,
+`bmad setup l3io-pm` for module settings, /l3io-doctor stats for progress,
+and v7's own ticket stores in place of GitHub Issues sync.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Shawn Anderson <sanderson@eye-catcher.com>
+
+### Features
+
+* **infra:** declare pm_status in bmod.toml; v7 installs it per module ([3014660](https://github.com/LiquidLogicLabs/bmad-extensions/commit/30146609721511b55f085d2ebb1c006dc735f992))
+* **infra:** package all four modules as v7 bmods (ADR-0014) ([970d1a3](https://github.com/LiquidLogicLabs/bmad-extensions/commit/970d1a3357a42f6ad80a6653201dd92f820f309a))
+* **infra:** read only the config v7 provides; check 39 keeps it so ([ab8b43b](https://github.com/LiquidLogicLabs/bmad-extensions/commit/ab8b43b9e39383abfceacad9979154faa81a1cf6))
+* **infra:** retire self-install; v7 installs pm_status ([82b7983](https://github.com/LiquidLogicLabs/bmad-extensions/commit/82b7983097ad00cc53b1219cb922d18e41607f9f))
+* **l3io-arch:** re-home the design review and standards on bmad-facilitate and Winston ([46e9560](https://github.com/LiquidLogicLabs/bmad-extensions/commit/46e9560dc7ae9c9e487983aa2a1a0a24e8146b92))
+* **l3io-arch:** standards, lenses and design review ship as declared scripts ([32c137e](https://github.com/LiquidLogicLabs/bmad-extensions/commit/32c137e59014157ab08bf7fe5786b84e3ad045f9))
+* **l3io-pm:** epic actuals and closure calibration on bmad-retrospective ([3899271](https://github.com/LiquidLogicLabs/bmad-extensions/commit/3899271dd46dc03f4af5061e33f388a343278074))
+* **l3io-pm:** epic-closure spec sync as a declared retrospective fact ([626e7be](https://github.com/LiquidLogicLabs/bmad-extensions/commit/626e7be7c6d5a39619338f70abc1fe8e63c1d429))
+* **l3io-pm:** estimate on Sofia's slice, refine and replan ([91f48ce](https://github.com/LiquidLogicLabs/bmad-extensions/commit/91f48cecb15b6ba4f02ecd6d047fe1284d18f801))
+* **l3io-pm:** issues live in v7's backlog; pm_status narrowed to spec §4.5 ([204faec](https://github.com/LiquidLogicLabs/bmad-extensions/commit/204faecc8d9f6a6e8643f099febe2c9ac8ea809e))
+* **l3io-pm:** l3io-execute dispatches bmad-build-auto; no review or fix loop of its own ([b38e0a9](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b38e0a99930ea070152c52170d6955f8bdc3744f))
+* **l3io-pm:** measure every bmad-build run through its own hooks (R13) ([fcce5c5](https://github.com/LiquidLogicLabs/bmad-extensions/commit/fcce5c5a7234c3041b087a7a96444b868b42b184))
+* **l3io-pm:** migration-1 carries l3io 3.x data into the v7 sidecars ([e79807a](https://github.com/LiquidLogicLabs/bmad-extensions/commit/e79807a95fab08353062b15822f88943b0181510))
+* **l3io-pm:** readiness checks run inside Sofia's validate ([b20c139](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b20c1393a850d0b5572923e125aa0aa4d5dca436))
+* **l3io-pm:** readiness reads v7.2.1's story template, no l3io AC sections ([ea4a6b0](https://github.com/LiquidLogicLabs/bmad-extensions/commit/ea4a6b0154dbae7654154b33ec77c40a76b934d9))
+* **l3io-pm:** retire pm_status's 3.x address and the migration-only verbs ([dff84b1](https://github.com/LiquidLogicLabs/bmad-extensions/commit/dff84b1fc3b765b328b5d2a84b44f6f3c121ba13))
+* **l3io-pm:** retire skills v7 replaces (R8, R14) ([371979a](https://github.com/LiquidLogicLabs/bmad-extensions/commit/371979ab4a2955addd056ed10b01434c2ad3dab7))
+* **l3io-pm:** retire the full plan, reorg and the 3.x placement model ([95d575a](https://github.com/LiquidLogicLabs/bmad-extensions/commit/95d575a8632c2d2c3c4773ca46fd872e636af6a0))
+* **l3io-pm:** run v7.2.1 programs and standalone epics, and seed epic worktrees ([4248f14](https://github.com/LiquidLogicLabs/bmad-extensions/commit/4248f14d273220e202467a1c819d2c9dff85f2f2))
+* **l3io-pm:** sidecars beside v7's tree; project state under {output_folder}/l3io ([282471b](https://github.com/LiquidLogicLabs/bmad-extensions/commit/282471b3bc5229f013700b82be7e4932a21414a2))
+* **l3io-pm:** waves and lanes on Sofia's board ([b4c20c8](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b4c20c8c79bc32dccc4e3480d7190d519c7a3781))
+* **l3io-sec:** threat viewpoints become lenses; the agent stays for sessions ([4f4765b](https://github.com/LiquidLogicLabs/bmad-extensions/commit/4f4765bf1a727f7d52e826af4eeb83f415b17238))
+* **l3io-util:** report wiring left on bmad-architecture, and fix the inventory's dead replacements ([247d70e](https://github.com/LiquidLogicLabs/bmad-extensions/commit/247d70e8f649804b07a3d63a1ded23e655f0cb3b))
+* **l3io-util:** retire migrate-state and redrive; Check 20 points at bmad migrate ([e53a5e1](https://github.com/LiquidLogicLabs/bmad-extensions/commit/e53a5e1ec21bd38dbc81e8e47bac429bc7b67755))
+* **l3io-util:** reversible wire-in for team customization files (ADR-0020) ([76249b7](https://github.com/LiquidLogicLabs/bmad-extensions/commit/76249b7074675a697e7904f91328fad4eadadf0a))
+* **l3io-util:** wire reports a team rule it would override ([07d13bc](https://github.com/LiquidLogicLabs/bmad-extensions/commit/07d13bcec7e96ffa3c202e4496c638afef2f811b))
+* **l3io-util:** wire the eleven lenses and l3io-arch into BMad's review and architecture ([93136b0](https://github.com/LiquidLogicLabs/bmad-extensions/commit/93136b056990f90ad646182c63d764819123c93e))
+
+
+### Fixes
+
+* **ci-cd:** check:bmod types an empty default array by its leaf ([8507660](https://github.com/LiquidLogicLabs/bmad-extensions/commit/8507660970338f701c765c38adb8edcf21be3d71))
+* **l3io-pm:** a ticket with no leaf file is advisory at validate, as Sofia builds it as is ([9633afa](https://github.com/LiquidLogicLabs/bmad-extensions/commit/9633afaf9c23acc2033135ef4cda265ceabe1522))
+* **l3io-pm:** build-close takes codex and copilot token counts instead of N/A ([08fcdb1](https://github.com/LiquidLogicLabs/bmad-extensions/commit/08fcdb117602ea3e45ef5daa7e1f0922854c63fd))
+* **l3io-pm:** judge a negative verification row by the exit it expects ([cb70c78](https://github.com/LiquidLogicLabs/bmad-extensions/commit/cb70c784709cf8fc1773f894ac637d1d62f10c18))
+* **l3io-pm:** name the ticket in each done commit ([b712294](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b712294cd063328833ce9433d10705eed35293f6))
+* **l3io-pm:** pm_status writes no bytecode into an installed _bmad/ ([ef25b36](https://github.com/LiquidLogicLabs/bmad-extensions/commit/ef25b36f66ca85e49bae395062083bdd806e3df1))
+* **l3io-pm:** read Windows-edited v7 trees and programs as v7.2.1 does ([7b0f26f](https://github.com/LiquidLogicLabs/bmad-extensions/commit/7b0f26fa4a1ed0b036cb52a981894def036b33eb)), closes [#3385](https://github.com/LiquidLogicLabs/bmad-extensions/issues/3385) [#3387](https://github.com/LiquidLogicLabs/bmad-extensions/issues/3387)
+* **l3io-pm:** run serially when the ticket store is not committed ([4896d84](https://github.com/LiquidLogicLabs/bmad-extensions/commit/4896d84d0deb8c5e18bee4e4b616b23732082d02))
+* **l3io-pm:** size the cold-start token bands for a thorough build ([16728a1](https://github.com/LiquidLogicLabs/bmad-extensions/commit/16728a14410679e04d265700315cb1fec38eb974))
+* **l3io-pm:** v7 report shows the epic's range estimate and closed actual ([34a0a48](https://github.com/LiquidLogicLabs/bmad-extensions/commit/34a0a4868d4b797b7702710a5c255cffc244540f))
+* **l3io-sec:** first breath names the five threat lenses ([44cc32a](https://github.com/LiquidLogicLabs/bmad-extensions/commit/44cc32a6daa068f114d8e728b9efa8e5a4d650e9))
+* **l3io-util:** carry a 3.x lane as a lane number ([b389005](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b389005286569a90d4d1ca125358ea41fb9b26a3))
+* **l3io-util:** detect BMad v7 by bmod_utils.py, which v7.2.1 installs ([df75b29](https://github.com/LiquidLogicLabs/bmad-extensions/commit/df75b2936e4713c5d01637eaced906e394212c83))
+* **l3io-util:** install and upgrade for BMad v7 ([6bc5e52](https://github.com/LiquidLogicLabs/bmad-extensions/commit/6bc5e5282a45da8d8590827ebc1c09af7cc68777))
+* **l3io-util:** let wire replace a hook value an earlier release wrote ([5b53019](https://github.com/LiquidLogicLabs/bmad-extensions/commit/5b5301918b34bceb2cd2a359a5939ca909929f24))
+* **l3io-util:** say when migrated lanes sit above lane_count ([7e4ec7b](https://github.com/LiquidLogicLabs/bmad-extensions/commit/7e4ec7be7b429a7dee3268752f3d3df5ac888140))
+
+
+### Performance
+
+* **infra:** stop check-docs' helper-call scan going quadratic over masked source ([596a158](https://github.com/LiquidLogicLabs/bmad-extensions/commit/596a1585a2395fb6d1921c5680796d1da8605db5))
+
+
+### Refactoring
+
+* **infra:** lay skills out one folder per module (ADR-0021) ([d51b077](https://github.com/LiquidLogicLabs/bmad-extensions/commit/d51b07740567208c49a4e849200fc3ea438dc4f3))
+* **l3io-pm:** pm_status build/ module is bracket/, never ignored as a build dir ([e8a08fb](https://github.com/LiquidLogicLabs/bmad-extensions/commit/e8a08fb9cf0359043bb465db9996bd601413db6a))
+
+
+### Documentation
+
+* **adr:** amend ADR-0010 — readiness maps onto v7.2.1's story template ([b31f643](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b31f643dc9d35c5af9ca4f43a0725bbcef6bf1da))
+* **infra:** accept ADRs 0014, 0015, 0017, 0018, 0020 and 0021 ([eccffb1](https://github.com/LiquidLogicLabs/bmad-extensions/commit/eccffb1f67dd6a2efbf12ac3cca0dc11f5597abe))
+* **infra:** bind l3io 3.x to BMad 6.x and 4.x to v7 in the readiness plan ([9a3a373](https://github.com/LiquidLogicLabs/bmad-extensions/commit/9a3a373c1991c5aac21efb85782a9a0bc3e990ba))
+* **infra:** CLAUDE.md and the references describe 4.x without a 3.x address ([54c12ea](https://github.com/LiquidLogicLabs/bmad-extensions/commit/54c12ea2f2ce3f9f2a0c4d238e7b00fe8adfb685))
+* **infra:** describe BMad v7.2.1 and re-measure every pinned citation ([07a9d2a](https://github.com/LiquidLogicLabs/bmad-extensions/commit/07a9d2aef2a6441eff96014d6aa11ea308bca62c))
+* **infra:** draft the nine v7 ADRs, 0013–0021 (Task 0.4) ([d1ccb80](https://github.com/LiquidLogicLabs/bmad-extensions/commit/d1ccb80876361a9b8901997ca864af2a6f05f2be))
+* **infra:** drop a reference to a merge commit the branch no longer has ([6e85ac1](https://github.com/LiquidLogicLabs/bmad-extensions/commit/6e85ac1bc85df186c667daa40ef536a6b54ea655))
+* **infra:** mark the v7.2.1 alignment plan's tasks A-I done ([050f25b](https://github.com/LiquidLogicLabs/bmad-extensions/commit/050f25b7b7dc63ea079289677d582242cd4238a0))
+* **infra:** measure the v7 config-read rewrite (Task 0.3) ([025de03](https://github.com/LiquidLogicLabs/bmad-extensions/commit/025de0309929a486cd2057931def57918be88e9c))
+* **infra:** Phase 3 sub-plan — config reads, declared pm_status, end of self-install ([c16220f](https://github.com/LiquidLogicLabs/bmad-extensions/commit/c16220fe104b9972537c1f4bfdb61f2295a92879))
+* **infra:** Phase 4 sub-plan — hooks into v7's planning and build ([e9f98e2](https://github.com/LiquidLogicLabs/bmad-extensions/commit/e9f98e2a7a5c111d1a367c78de007c0a91de45e5))
+* **infra:** Phase 7 GA release-gate checklist ([1ec262e](https://github.com/LiquidLogicLabs/bmad-extensions/commit/1ec262e0aa88fdf9a7e8d8b3acdfb43ff48ca356))
+* **infra:** plan the alignment to BMad v7.2.1 ([8c21a43](https://github.com/LiquidLogicLabs/bmad-extensions/commit/8c21a432dfa1b3ce0befbbc0d62b8123ae941a54))
+* **infra:** plan v7 readiness across the 3.x and 4.0.0 lines ([2657a97](https://github.com/LiquidLogicLabs/bmad-extensions/commit/2657a974182aabd458029b926348a77562903496))
+* **infra:** re-measure the v7 spec against e435a22 and record what it missed ([f64c36c](https://github.com/LiquidLogicLabs/bmad-extensions/commit/f64c36c52bf12ec1cc6378191b03c9e679594e4f))
+* **infra:** README drops retired doctor modes; 3.x-era notes marked historical ([03cb3d0](https://github.com/LiquidLogicLabs/bmad-extensions/commit/03cb3d04c545323cd45a9c06c684119f8c6aff4a))
+* **infra:** record Phase 1 of the v7 readiness plan as shipped in 3.7.0 ([5a152e8](https://github.com/LiquidLogicLabs/bmad-extensions/commit/5a152e8c948bcf2ce64db92ac749422a9c224435))
+* **infra:** record Phase 5 ([4cd8db5](https://github.com/LiquidLogicLabs/bmad-extensions/commit/4cd8db500cc38d6d053d51ef4ae46d8f71668222))
+* **infra:** record Phase 6 ([4bea036](https://github.com/LiquidLogicLabs/bmad-extensions/commit/4bea036f945dbf8d82f7226196f7ce88ff6eaeda))
+* **infra:** record R3 at BMad v7.2.1 ([b9b9587](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b9b95879ae625a7cebbb1ecbab17e07b3771398a))
+* **infra:** record R5, the 3.x -> 4.x migration on a project v7.2.1 migrated ([6ba880e](https://github.com/LiquidLogicLabs/bmad-extensions/commit/6ba880ece52bb48f9b2c4ddad556a7e86e6b1c8f))
+* **infra:** record Task 2.3's findings and the setup re-ask ruling ([8ea5345](https://github.com/LiquidLogicLabs/bmad-extensions/commit/8ea534575d164bec75cc4828921c1879a1ed18b5))
+* **infra:** record Task 2.4's ruling and open items ([bc13d05](https://github.com/LiquidLogicLabs/bmad-extensions/commit/bc13d05ad548a82cd1ccdb8e71c7b502dfa3cb80))
+* **infra:** record Task 2.5's rulings and findings ([1fa991f](https://github.com/LiquidLogicLabs/bmad-extensions/commit/1fa991f80bc89aa5aaf4def0370b2285721ee1c7))
+* **infra:** record Task 3.1 ([8793944](https://github.com/LiquidLogicLabs/bmad-extensions/commit/8793944acf17521840b872ab6545ab94a5bf0e30))
+* **infra:** record Task 3.2 ([7c71b60](https://github.com/LiquidLogicLabs/bmad-extensions/commit/7c71b6063b6d95b0c8d25dd42cdea74996318f4c))
+* **infra:** record Task 3.3 and Phase 3 exit ([833a47e](https://github.com/LiquidLogicLabs/bmad-extensions/commit/833a47ee85b47e5730edc5fa026ee416ee648862))
+* **infra:** record Task 4.1 ([7c9194a](https://github.com/LiquidLogicLabs/bmad-extensions/commit/7c9194a749bc2b59120a5f927f6e5d30cb96226d))
+* **infra:** record Task 4.2 ([a9b04d9](https://github.com/LiquidLogicLabs/bmad-extensions/commit/a9b04d94a7ab99f1bb8a4b97ff9e73376ab29e52))
+* **infra:** record Task 4.3 ([f28971e](https://github.com/LiquidLogicLabs/bmad-extensions/commit/f28971e5a6326c76c0f4e33472cc7cbfefabac93))
+* **infra:** record Task 4.4 ([6eda17f](https://github.com/LiquidLogicLabs/bmad-extensions/commit/6eda17fa0263275bc7b22b049d858fa37b10c31f))
+* **infra:** record Task 4.5 ([7f5e620](https://github.com/LiquidLogicLabs/bmad-extensions/commit/7f5e6202eb1acd6cac75b1062b3dcc1fb9d54ba0))
+* **infra:** record Task 4.6 ([e75e698](https://github.com/LiquidLogicLabs/bmad-extensions/commit/e75e698c07875d878af4dbfe8fcd4c874ddbfa25))
+* **infra:** record Task 4.7 ([9ecb6ca](https://github.com/LiquidLogicLabs/bmad-extensions/commit/9ecb6cae61c47384336fd48811f3905e428fd456))
+* **infra:** record Task 4.8 ([32499be](https://github.com/LiquidLogicLabs/bmad-extensions/commit/32499be54fcc81a67b1ffbc721aada9be6077909))
+* **infra:** record Task 4.9 and the Phase 4 exit ([e84afa8](https://github.com/LiquidLogicLabs/bmad-extensions/commit/e84afa8a1a116639a5f5644fe4c63c4bcf282a47))
+* **infra:** record the sprint and migration-entry decisions for the v7 layer ([52ff175](https://github.com/LiquidLogicLabs/bmad-extensions/commit/52ff1753dea6f0dd371b0b7f9e4450218b55f322))
+* **infra:** redesign the v7 layer to extend v7 rather than replace it ([5667be6](https://github.com/LiquidLogicLabs/bmad-extensions/commit/5667be60ca5455f461887940c568b4fb0f4c47a9))
+* **infra:** repoint quoted commit IDs in v7-branch docs after the history rewrite ([caec602](https://github.com/LiquidLogicLabs/bmad-extensions/commit/caec60262cc92334f3a790df31b3d689ac0fdc59))
+* **infra:** stop ADR-0019 naming a doctor mode that does not exist ([46bf3a0](https://github.com/LiquidLogicLabs/bmad-extensions/commit/46bf3a0ee6e27b70d8d245a2c516f64fc8642dba))
+* **infra:** tick R3 and R5 on the GA checklist ([2a031f3](https://github.com/LiquidLogicLabs/bmad-extensions/commit/2a031f31e37b13b0582e74291c755da5f02fff7b))
+* **infra:** write the detailed sub-plan for v7 Phase 2 (packaging and wire-in) ([71dad18](https://github.com/LiquidLogicLabs/bmad-extensions/commit/71dad18709a3c5597c237478db21f90389a4f1bb))
+* **l3io-pm:** document title mapping and expected exits for 4.0.0 ([c125847](https://github.com/LiquidLogicLabs/bmad-extensions/commit/c125847294e6af4926df699e8cf248070c533c5d))
+* **l3io-pm:** upgrading to 4.0.0 ([9f9a3c4](https://github.com/LiquidLogicLabs/bmad-extensions/commit/9f9a3c4c82497af077afc181f14411d0a22ded11))
+* **l3io-util:** the 3.x -> 4.x migration is bmad migrate; install is skills add ([f620595](https://github.com/LiquidLogicLabs/bmad-extensions/commit/f620595dc95960b283c41a548d0a1e4c55a7fd4d))
+
+
+### Maintenance
+
+* **deps:** bump astral-sh/setup-uv from 10.3.3 to 10.4.0 ([#6](https://github.com/LiquidLogicLabs/bmad-extensions/issues/6)) ([ada42fe](https://github.com/LiquidLogicLabs/bmad-extensions/commit/ada42fe88b4f2796600a89761df5392bacc652d1))
+* **deps:** bump astral-sh/setup-uv from 10.4.0 to 10.4.2 ([#8](https://github.com/LiquidLogicLabs/bmad-extensions/issues/8)) ([695449a](https://github.com/LiquidLogicLabs/bmad-extensions/commit/695449a9cd4bd0838fb147faae78db369297e6b2))
+* **deps:** bump reviewdog/action-detect-secrets from 0.32.0 to 0.32.1 ([#9](https://github.com/LiquidLogicLabs/bmad-extensions/issues/9)) ([fcce168](https://github.com/LiquidLogicLabs/bmad-extensions/commit/fcce1685312861729511b0e32d3bc8e523223cc9))
+* **infra:** re-pin BMad tooling to v7.2.1 ([cbc31fc](https://github.com/LiquidLogicLabs/bmad-extensions/commit/cbc31fcf101fa642150ce6dd9f7b0046d2a8bd66))
+
+
+### Testing
+
+* **infra:** build a real v7 fixture and record what it showed (Task 0.2) ([25627c3](https://github.com/LiquidLogicLabs/bmad-extensions/commit/25627c3dfb6b6f12f5ea19b2ebce97e0f64a5696))
+* **infra:** check 25's fixtures plant into a mode file that still ships ([b9f3e86](https://github.com/LiquidLogicLabs/bmad-extensions/commit/b9f3e865b202b5dfffb58c83afa68df08b096969))
+* **infra:** l3io-doctor declares the migration engine beside pm_status ([3a96912](https://github.com/LiquidLogicLabs/bmad-extensions/commit/3a96912ec8d474508ce079e357b370335f69314c))
+* **infra:** lower check 36's classified floor to the 22 sites left after l3io-sync's retirement ([758f5d3](https://github.com/LiquidLogicLabs/bmad-extensions/commit/758f5d3bc8d8cab3608886d833ee65bb6c6ec3c0))
+* **infra:** smoke renders the build hosts thorough, as l3io-execute invokes them ([d89492b](https://github.com/LiquidLogicLabs/bmad-extensions/commit/d89492bb82524fc14660794958ec0a0ac71f4900))
+* **infra:** v7 fixture answers setup's questions with their defaults ([726ccf7](https://github.com/LiquidLogicLabs/bmad-extensions/commit/726ccf7cda5cb693e20187b5a34cde7abab3a849))
+
 ## [3.7.2](https://github.com/LiquidLogicLabs/bmad-extensions/compare/3.7.1...3.7.2) (2026-11-18)
 
 

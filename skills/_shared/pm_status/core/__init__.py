@@ -45,7 +45,7 @@ except ModuleNotFoundError:  # pragma: no cover - environment guard
 # `__main__.py`'s top-of-file `# pm-status-version:` marker, which the doctor reads off each
 # installed copy without running it; check:version finds this declaration by searching the
 # package and fails unless the two agree.
-PM_STATUS_VERSION = "3.7.2"
+PM_STATUS_VERSION = "4.0.0"
 
 
 METRIC_FIELDS = ("elapsed_hours", "man_hours", "hitl_hours", "tokens_k", "cost")

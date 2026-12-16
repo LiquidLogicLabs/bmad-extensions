@@ -1,5 +1,5 @@
 {
-  "version": "3.7.2",
+  "version": "4.0.0",
   "generated_from": "skills/<skill>/",
   "files": {
     "SKILL.md": "fc782c52e4964df886f0bbaeab6c722f32b1ce9f34a66b4ecf2b4cfc91e69251",
@@ -16,10 +16,10 @@
     "scripts/facts/ac-dimensions.md": "8f22bc71ad4eeee76bc9ee9250f5f854d334070c01f5f321d928001afc6dbc27",
     "scripts/facts/spec-sync.md": "3154fca1995f1e398a622c2cc2135beb8498870417d1af7d3f522f7594171f56",
     "scripts/pm_status/__init__.py": "c1160cd0055d5c468314ca906ce876d219bfbbac05835ed9ec2dba5ccb2c8ac8",
-    "scripts/pm_status/__main__.py": "deb4b7350b98333320bd1de3ca42e3e7ab567cc5b2fdd7e4f24e458ecff0fcb0",
+    "scripts/pm_status/__main__.py": "549a501eeea8f6f97c537fbd82fb60668d02803aa80746c39c68544a70ae62c2",
     "scripts/pm_status/adr/__init__.py": "2629275f52320ce965b61bee43ed9a1442c946736992eec6f1d6e124b6f70a37",
     "scripts/pm_status/bracket/__init__.py": "233818f475d043c420e9fbde58a0e61201840a7e077c51d34bc10eadba5838d9",
-    "scripts/pm_status/core/__init__.py": "c6671888575243aa819e41c94c3ba560a1d9092b15eb79120591c73ee2cf658d",
+    "scripts/pm_status/core/__init__.py": "c325cce3b6a85c2f658ed660ef28334975b2cdda04a62266efad94ac2a5d7f62",
     "scripts/pm_status/instructions/__init__.py": "9543415ff0b21a01d0e797bec0b624bc9274b518a28992bf61bbf66d20c24587",
     "scripts/pm_status/metrics/__init__.py": "67fd75cb8715fd20c31eeeead4b92286309f1fa60a6afa2d070c83f332bde287",
     "scripts/pm_status/metrics/actuals_usage.py": "78c2837068ab38cebbd12612013900fef834f2a584ea5f8b4617c7ceca34437c",
