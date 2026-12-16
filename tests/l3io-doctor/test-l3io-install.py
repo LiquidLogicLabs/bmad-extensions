@@ -37,10 +37,10 @@ class Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.d, True)
 
     def v7(self):
-        """What `bmad setup` leaves to mark BMad v7 installed: its own setup script."""
+        """What `bmad setup` leaves to mark BMad v7 installed: a core script no 6.x has."""
         p = self.d / "_bmad" / "scripts"
         p.mkdir(parents=True, exist_ok=True)
-        (p / "setup.py").write_text("# v7's setup.py\n", encoding="utf-8")
+        (p / "bmod_utils.py").write_text("# v7's bmod_utils.py\n", encoding="utf-8")
 
     def l3io(self):
         """An installed l3io: the doctor's skill folder, where `skills add` puts it."""
@@ -73,6 +73,23 @@ class TestInstall(Base):
         code, _, err = self.run_sh("--action", "install", "--dry-run")
         self.assertEqual(code, 2)
         self.assertIn("BMad v7 is not installed", err)
+
+    def test_install_accepts_a_v7_preview_setup(self):
+        """A v7 preview's setup copied setup.py into _bmad/scripts/ and had no bmod_utils.py."""
+        p = self.d / "_bmad" / "scripts"
+        p.mkdir(parents=True)
+        (p / "setup.py").write_text("# v7 preview\n", encoding="utf-8")
+        code, out, err = self.run_sh("--action", "install", "--dry-run")
+        self.assertEqual(code, 0, out + err)
+
+    def test_install_refuses_a_6x_scripts_dir(self):
+        """6.12 ships config_utils.py in _bmad/scripts/ too; it is no v7 signal."""
+        p = self.d / "_bmad" / "scripts"
+        p.mkdir(parents=True)
+        (p / "config_utils.py").write_text("# 6.12\n", encoding="utf-8")
+        code, _, err = self.run_sh("--action", "install", "--dry-run")
+        self.assertEqual(code, 2)
+        self.assertIn("bmod_utils.py", err)
 
     def test_modules_tools_and_source_are_overridable(self):
         self.v7()

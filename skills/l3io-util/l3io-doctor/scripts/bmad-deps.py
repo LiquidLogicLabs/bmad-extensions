@@ -271,23 +271,26 @@ def find_bmod_record(project_root: str) -> str | None:
 def detect_generation(project_root: str) -> tuple:
     """('v6'|'v7'|'', evidence path). Which BMad generation is installed here.
 
-    v7 is decided FIRST, and only by things no 6.x release ships: `_bmad/scripts/setup.py`,
-    which v7's `bmad setup` writes, and a module record (a `bmod.toml` carrying `[bmod]`),
-    which arrives with v7's skills. Checked against v6.12.4's tree: neither exists there.
+    v7 is decided FIRST, and only by things no 6.x release ships: `_bmad/scripts/bmod_utils.py`,
+    which `bmad setup` installs from 7.0.0 on (setup.py SHARED_SCRIPTS, :188-202 at v7.2.1);
+    `_bmad/scripts/setup.py`, which a v7 preview's setup copied there and v7.2.1's allowlist
+    no longer does; and a module record (a `bmod.toml` carrying `[bmod]`), which arrives with
+    v7's skills. Checked against v6.12.4's tree: none exists there.
     `_bmad/scripts/config_utils.py` is NOT a signal -- 6.12.0 and later ship it too.
 
     v7 outranks the 6.x manifest because that manifest stays behind after `bmad setup` until
     v7's own cleanup (migrate_v6.py) removes it, so a mid-upgrade tree carries both. Measured
-    on a real 6.12.4 install with v7 added at e435a22: manifest present, setup.py present.
+    on a real 6.12.4 install with a v7 preview added: manifest present, setup.py present.
     Calling that tree v6 would verify a v7 project against 6.x rules.
 
     v6 is then decided by a manifest that READS, not one that merely exists: read_manifest()
     already returns None for an unparseable file, and calling such a tree v6 would send the
     caller down a path that fails again on the same file.
     """
-    setup_py = os.path.join(project_root, "_bmad", "scripts", "setup.py")
-    if os.path.exists(setup_py):
-        return "v7", setup_py
+    for name in ("bmod_utils.py", "setup.py"):
+        signal = os.path.join(project_root, "_bmad", "scripts", name)
+        if os.path.exists(signal):
+            return "v7", signal
     rec = find_bmod_record(project_root)
     if rec:
         return "v7", rec

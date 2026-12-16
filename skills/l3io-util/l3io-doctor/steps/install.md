@@ -21,7 +21,7 @@ Ask if the request is ambiguous. Map it:
 | to update to the current release | the upgrade in §2 |
 | to remove this extension but keep BMad and their project | the clean in §3 |
 | to set up a project with no l3io at all | **stop** — point them at `install.sh --action install` in the repository root, or the install steps in the README. A first install cannot run from payload that is not there yet. |
-| any of these on a project without BMad v7 (`{project-root}/_bmad/scripts/setup.py` absent) | **stop** — l3io 4.x runs on BMad v7 only; a BMad 6.x project stays on l3io 3.x. |
+| any of these on a project without BMad v7 (neither `{project-root}/_bmad/scripts/bmod_utils.py`, which v7.0.0 and later install, nor `{project-root}/_bmad/scripts/setup.py`, which a v7 preview installed) | **stop** — l3io 4.x runs on BMad v7 only; a BMad 6.x project stays on l3io 3.x. |
 
 ## 2. Upgrade
 

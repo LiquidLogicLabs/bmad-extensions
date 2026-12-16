@@ -13,7 +13,9 @@ from the copy `bmad setup` installs under `_bmad/l3io-pm/scripts/`.
 
 ```bash
 evidence_path=""
-if [ -f "{project-root}/_bmad/scripts/setup.py" ]; then
+if [ -f "{project-root}/_bmad/scripts/bmod_utils.py" ]; then
+  bmad_generation=v7; evidence_path="{project-root}/_bmad/scripts/bmod_utils.py"
+elif [ -f "{project-root}/_bmad/scripts/setup.py" ]; then
   bmad_generation=v7; evidence_path="{project-root}/_bmad/scripts/setup.py"
 elif evidence_path=$(grep -ls '^\[bmod\]' {project-root}/.*/skills/*/bmod.toml | head -1) \
      && [ -n "$evidence_path" ]; then
@@ -24,13 +26,16 @@ fi
 echo "bmad_generation=$bmad_generation evidence_path=$evidence_path"
 ```
 
-Only things no 6.x release ships count as v7: `_bmad/scripts/setup.py`, which v7's `bmad setup`
-writes, and a module record (`bmod.toml` carrying `[bmod]`) in any tool's skills folder, which
-arrives as soon as v7's skills are installed. `_bmad/scripts/config_utils.py` is **not** a
-signal: 6.12.0 and later ship it too. A 6.x project with v7's skills added, whose
-`_bmad/_config/manifest.yaml` is still present, is a v7 project by the second signal. Verified
-against a real 6.12.4 install (no v7 signal), a v7 install at `e435a22` (`setup.py`), and that
-6.12.4 install with v7's skills added (`[bmod]` record, manifest still present).
+Only things no 6.x release ships count as v7. `_bmad/scripts/bmod_utils.py` is one: `bmad setup`
+installs it into `_bmad/scripts/` from 7.0.0 on (`setup.py` `SHARED_SCRIPTS`, :188-202 at v7.2.1),
+and no 6.x release has the file. `_bmad/scripts/setup.py` is the same signal for a project set up
+by a v7 preview, which copied every core script there; v7.2.1's setup installs an allowlist that
+leaves `setup.py` out, so it is not the first test. A module record (`bmod.toml` carrying `[bmod]`)
+in any tool's skills folder is the third, and arrives as soon as v7's skills are installed, before
+any setup. `_bmad/scripts/config_utils.py` is **not** a signal: 6.12.0 and later ship it too. A
+6.x project with v7's skills added, whose `_bmad/_config/manifest.yaml` is still present, is a v7
+project by the third signal. Checked against v6.12.4 (no `bmod_utils.py`, no `setup.py`, no
+record) and v7.2.1 (`bmod_utils.py` in the allowlist, `setup.py` not).
 
 When `bmad_generation` is `not-v7`, stop. Do not resolve config or load another step:
 

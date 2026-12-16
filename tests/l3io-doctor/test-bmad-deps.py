@@ -151,11 +151,11 @@ class Base(unittest.TestCase):
             os.makedirs(d, exist_ok=True)
             pathlib.Path(d, "bmod.toml").write_text(bad_record, encoding="utf-8")
         if set_up:
-            # What `bmad setup` leaves in _bmad/scripts/: config_utils.py (which 6.12 ships
-            # too) and setup.py (which it does not).
+            # What v7.2.1's `bmad setup` leaves in _bmad/scripts/ (setup.py SHARED_SCRIPTS):
+            # config_utils.py, which 6.12 ships too, and bmod_utils.py, which it does not.
             d = os.path.join(root, "_bmad", "scripts")
             os.makedirs(d, exist_ok=True)
-            for f in ("config_utils.py", "setup.py"):
+            for f in ("config_utils.py", "bmod_utils.py"):
                 pathlib.Path(d, f).write_text("# v7\n", encoding="utf-8")
         return root
 
@@ -911,8 +911,20 @@ class TestGeneration(Base):
         self.assertEqual(gen, "v6")
         self.assertTrue(evidence.endswith("manifest.yaml"))
 
-    def test_setup_py_alone_is_detected_as_v7(self):
+    def test_bmod_utils_alone_is_detected_as_v7(self):
+        """v7.0.0 and later install bmod_utils.py into _bmad/scripts/; no 6.x release has it."""
         root = self._v7_tree(modules=())
+        gen, evidence = self._mod().detect_generation(root)
+        self.assertEqual(gen, "v7")
+        self.assertTrue(evidence.endswith("bmod_utils.py"))
+
+    def test_setup_py_alone_is_detected_as_v7(self):
+        """A project set up by a v7 preview, whose setup copied setup.py into _bmad/scripts/."""
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        d = os.path.join(root, "_bmad", "scripts")
+        os.makedirs(d)
+        pathlib.Path(d, "setup.py").write_text("# v7 preview\n", encoding="utf-8")
         gen, evidence = self._mod().detect_generation(root)
         self.assertEqual(gen, "v7")
         self.assertTrue(evidence.endswith("setup.py"))
@@ -959,7 +971,7 @@ class TestGeneration(Base):
 
     def test_mid_upgrade_tree_reads_as_v7(self):
         """After `bmad setup`, the 6.x manifest stays until v7's cleanup removes it. Measured
-        on a real 6.12.4 install with v7 added at e435a22. That tree is a v7 project."""
+        on a real 6.12.4 install with a v7 preview added. That tree is a v7 project."""
         root = self._tree(["a-one"])
         d = os.path.join(root, "_bmad", "scripts")
         os.makedirs(d, exist_ok=True)
@@ -1119,7 +1131,7 @@ class TestV7Verify(Base):
         note = [ln for ln in out.splitlines() if "evidence" in ln]
         self.assertEqual(len(note), 1, out)
         self.assertIn(root, note[0])
-        self.assertIn("setup.py", note[0])
+        self.assertIn("bmod_utils.py", note[0])
 
     def test_v7_json_shape(self):
         inv = self._inv([{"name": "a-one", "status": "required"}])

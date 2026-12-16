@@ -109,9 +109,10 @@ done
 [[ -d "$directory" ]] || die "--directory $directory does not exist"
 project="$(cd "$directory" && pwd -P)"
 
-# BMad v7 is installed when its setup script is: `bmad setup` writes `_bmad/scripts/setup.py`.
+# BMad v7 is set up when `bmad setup` has written a core script no 6.x release has:
+# `_bmad/scripts/bmod_utils.py` from 7.0.0 on, `_bmad/scripts/setup.py` from a v7 preview.
 v7=0
-[[ -f "$project/_bmad/scripts/setup.py" ]] && v7=1
+[[ -f "$project/_bmad/scripts/bmod_utils.py" || -f "$project/_bmad/scripts/setup.py" ]] && v7=1
 installed=0
 for root in "${SKILL_ROOTS[@]}"; do
     [[ -f "$project/$root/SKILL.md" || -f "$project/$root/payload-manifest.json" ]] && installed=1
@@ -142,12 +143,12 @@ add_modules() {
 
 case "$action" in
     install)
-        [[ "$v7" -eq 1 ]] || die "BMad v7 is not installed at $project (looked for _bmad/scripts/setup.py) -- install BMad v7's core-tools and method and run bmad setup first; l3io 4.x runs on BMad v7 only."
+        [[ "$v7" -eq 1 ]] || die "BMad v7 is not installed at $project (looked for _bmad/scripts/bmod_utils.py) -- install BMad v7's core-tools and method and run bmad setup first; l3io 4.x runs on BMad v7 only."
         add_modules
         ;;
     upgrade)
         [[ "$installed" -eq 1 ]] || die "no l3io install found at $project (looked for ${SKILL_ROOTS[*]}) -- there is nothing to upgrade. Run --action install first."
-        [[ "$v7" -eq 1 ]] || die "BMad v7 is not installed at $project (looked for _bmad/scripts/setup.py) -- l3io 4.x runs on BMad v7 only; a 3.x project stays on l3io 3.x until BMad v7 is installed."
+        [[ "$v7" -eq 1 ]] || die "BMad v7 is not installed at $project (looked for _bmad/scripts/bmod_utils.py) -- l3io 4.x runs on BMad v7 only; a 3.x project stays on l3io 3.x until BMad v7 is installed."
         add_modules
         ;;
     clean)
