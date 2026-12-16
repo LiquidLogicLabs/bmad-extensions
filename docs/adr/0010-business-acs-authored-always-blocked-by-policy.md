@@ -76,3 +76,58 @@ so existing projects do not newly go red.
 - Anyone touching `TAC_HEADING`, or the h2 text it matches, must treat it as a migration of every
   consuming project's stories.
 - A typo in `business_ac_required` stops work loudly instead of weakening the gate quietly.
+
+## Amendment (2026-12-16) — readiness is read from v7.2.1's story template; no l3io sections
+
+BMad v7.2.1's story template (`bmad-agent-po/assets/story-template.md`) already carries what
+the two l3io sections said: `## Description` is the outcome, `covers` plus verbatim
+`E0X-REQ-xx`/`REQ-NN` citations in `## Requirements` trace it to the parent, EARS `IF … THEN`
+items are the failure paths, and `## Verification` is a per-requirement table plus a `Verify:`
+line. Writing `## Business acceptance criteria` and `## Technical acceptance criteria` beside
+them was a second criteria format in the same file, with `Outcome` duplicating Description and
+`Non-goals` duplicating `Must not change:`, and with `Spec:` pointers duplicating `context:` and
+References, which `tickets.py trace` already resolves. Decided by the user (D4 of
+`docs/superpowers/plans/2026-12-16-v7.2.1-alignment.md`).
+
+**Decision.** l3io adds no section to a story. `spec-align.py check-pointers --story-file`, the
+Ticket check wired into Sofia's validate, reads the dimensions from the template's own sections,
+as `skills/_shared/ac-dimensions.md` (Sofia's session fact) maps them:
+
+- business — **Description** (filled) and **Traced requirements** (`covers` non-empty and each id
+  cited by a Requirements item; a story with no `parent` numbers its own `REQ-NN` items);
+- technical — **Error handling** (an `IF … THEN` item), **Testability** (a Verification row
+  per Requirements id and a filled `Verify:`; never N/A), and **Interfaces**, **Observability**,
+  **Security** and **Existing library**, each a `- Decision: <dimension> — <id>[, <id>…]` line
+  in `## Notes` naming a Requirements item or binding `INV-N` of the story, or
+  `- Decision: <dimension> — N/A — <reason>`. `Decision:` is a marker v7 already allows in a
+  story's Notes, so the convention needs no template change and is greppable. Error handling
+  takes a Decision line only to be marked N/A.
+
+What v7 already enforces is not repeated: `trace` resolves `covers` against the parent
+(`dangling_covers`, `uncovered_ids`) and checks `context:` paths, and Sofia's own Ticket check
+judges EARS wording.
+
+**What v7 tolerates is tolerated.** A story is held to the dimensions only when v7 holds it to
+full criteria: `refined: false` (REFINE unfinished), a story pulled with no `refined` line and
+only a `Verify:` under Requirements, a v7.0/7.1 generic-template story (`## Done when`, no
+`## Verification`), a `bug` and a `spike` all pass with an `INFO` line. A container is refused.
+
+**`business_ac_required` keeps its name and meaning.** v7 tickets carry no work type, but the
+checking agent still passes `--work-type` for what the ticket changes, and the policy still
+decides only whether a business finding blocks. Authoring stays unconditional: REFINE writes
+the Description and traced ids for every story, as v7 asks anyway. The scalar and
+halt-on-unknown-type rules above stand.
+
+**Superseded above:** the `## Business acceptance criteria` section (`Outcome`, `Non-goals`),
+the `Spec:` provenance rule, the `TAC_HEADING` warning — there is no heading left to rename;
+the new equivalent hazard is renaming a dimension, which check 13 now compares across
+`DIMENSIONS`, `BUSINESS_DIMENSIONS`, `DECISION_DIMENSIONS` and `ac-dimensions.md` — and the
+pre-business / pre-provenance migration rule. `check-pointers --story`, `--all` and the
+`sections` subcommand, which read only the 3.x tree, are removed; nothing in 4.x, the
+migration included, called them, and `/l3io-doctor`'s health Check 11 (the `--all` sweep) is
+retired. The subcommand keeps the name `check-pointers` because every wired project's
+`workflow.checks.ticket` entry invokes it by that name.
+
+**Known limit.** A team that sets Sofia's `workflow.ticket_template` to its own template gets a
+story without these sections, and the check fails it. Such a team unwires
+`l3io-check-technical-ac` or maps its template onto these sections.

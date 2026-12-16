@@ -69,8 +69,9 @@ Bind these at activation, applying the default when the key is absent:
 | `{lane_count}` | `modules.l3io-pm.lane_count` | absent — lanes off |
 | `{lane}` | `modules.l3io-pm.lane` (**user layer only**) | absent |
 
-`{business_ac_required}` names the work types whose stories must carry a `## Business acceptance
-criteria` section for the readiness check to pass (`CODE`, `DOCS`, `CONFIG`, `MIXED`, comma-separated,
+`{business_ac_required}` names the work types for which a story's business readiness — a filled
+Description, and `covers` ids its Requirements cite (`ac-dimensions.md`) — blocks the readiness
+check; for the others it is reported and passes (`CODE`, `DOCS`, `CONFIG`, `MIXED`, comma-separated,
 case-insensitive, whitespace ignored; an unrecognised entry halts). It is a **scalar**, not an
 array, because the resolver merges scalars by override and arrays by append: an array could only
 ever be widened by a team overlay and never narrowed, so a project could not turn the requirement

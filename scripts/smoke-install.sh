@@ -329,18 +329,19 @@ check "Sofia's rendered session facts name the installed ac-dimensions.md" \
   "grep -q 'file:{project-root}/_bmad/l3io-pm/scripts/facts/ac-dimensions.md' '$work/render-po.md' \
      || grep -rq 'file:{project-root}/_bmad/l3io-pm/scripts/facts/ac-dimensions.md' '$po_render'"
 leaf="$epic_t/story-1.md"
-{ printf -- '---\nid: 1\ntype: story\ntitle: "Story 1"\nparent: epic-smoke\nrefined: true\n---\n\n# Story 1\n\n'
-  printf '## Business acceptance criteria\n\n### Outcome\n\nSmoke passes.\nSpec: none — smoke fixture\n\n'
-  printf '### Non-goals\n\nNothing else.\n\n## Technical acceptance criteria\n\n'
-  for d in "Interface contracts" "Error and edge case handling" "Observability requirements" \
-           "Security considerations" "Testability approach" "Existing-library check"; do
-    printf '### %s\n\nN/A — smoke fixture\n\n' "$d"
+{ printf -- '---\nid: 1\ntype: story\ntitle: "Story 1"\nparent: epic-smoke\ncovers: [E01-REQ-01]\nrefined: true\n---\n\n# Story 1\n\n'
+  printf '## Description\n\nSmoke passes.\n\n## Requirements\n\n'
+  printf -- '- **E01-REQ-01 — Smoke:** IF the smoke fails, THEN the run shall exit non-zero.\n\n'
+  printf '## Verification\n\n| Case / ID | Input | Output | Method |\n| --- | --- | --- | --- |\n'
+  printf '| E01-REQ-01 | a failing step | exit 1 | smoke |\n\nVerify: run the smoke.\n\n## Notes\n\n'
+  for d in "Interfaces" "Observability" "Security" "Existing library"; do
+    printf -- '- Decision: %s — N/A — smoke fixture\n' "$d"
   done; } > "$leaf"
 code=0
 (cd "$proj" && uv run --quiet "$spec_align" --project-root . check-pointers --story-file "$leaf" \
    --work-type CODE > "$work/check-pointers.txt" 2>&1) || code=$?
 check "spec-align.py check-pointers --story-file passes a ready leaf from the installed path" "[ '$code' = 0 ]"
-printf -- '---\nid: 1\ntype: story\ntitle: "Story 1"\n---\n\n# Story 1\n' > "$leaf"
+printf -- '---\nid: 1\ntype: story\ntitle: "Story 1"\nrefined: true\n---\n\n# Story 1\n' > "$leaf"
 code=0
 (cd "$proj" && uv run --quiet "$spec_align" --project-root . check-pointers --story-file "$leaf" \
    > "$work/check-pointers-thin.txt" 2>&1) || code=$?

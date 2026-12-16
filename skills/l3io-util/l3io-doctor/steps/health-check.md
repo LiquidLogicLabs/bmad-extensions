@@ -118,17 +118,10 @@ Run only if `{implementation_artifacts}` exists.
   the next `adr-reserve` corrects it by itself
 - otherwise → ✓
 
-**Check 11 — Spec pointers**
-Run only if `{implementation_artifacts}/spec/spec-index.md` exists, meaning the project has
-run spec alignment.
-
-```bash
-{spec_align} check-pointers --all
-```
-
-- exit 1 → report every broken pointer it printed on stderr. This is report only: fix the
-  story's `Spec:` line through Sofia's REFINE
-- exit 0 → ✓, noting its pre-provenance count
+**Check 11 — retired (4.x)**
+It swept the 3.x story tree for broken `Spec:` pointers. A v7 story carries no `Spec:` lines:
+its readiness is read from its own template sections, per story, by the Ticket check wired
+into Sofia's validate (ADR-0010's 2026-12-16 amendment). The number is not reused.
 
 **Check 12 — ADR links**
 Run only if `{project-root}/docs/adr/` exists or any

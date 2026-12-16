@@ -32,8 +32,9 @@
 //                    continued lines joined, fenced or not) passes --source and --description
 //  12. pm-status-size every .py under skills/_shared/pm_status/ stays within the 1,500-line
 //                    per-file limit ADR-0001 sets — __main__.py included, since Task 12
-//  13. spec-align-contract spec-align.py's DIMENSIONS and BUSINESS_DIMENSIONS match the
-//                    canonical layout block in skills/_shared/ac-dimensions.md
+//  13. spec-align-contract spec-align.py's DIMENSIONS, BUSINESS_DIMENSIONS and
+//                    DECISION_DIMENSIONS match the canonical layout and Decision-line
+//                    blocks in skills/_shared/ac-dimensions.md
 //  14. adr-home      no runtime directive names the old per-epic ADR home (epic-*/arch/adr-*)
 //  15. doctor-mode-count  the doctor's stated mode count equals the modes it actually has
 //  16. bmad-dependency-inventory  every bmad-* name a runtime directive under skills/ uses is
@@ -2282,10 +2283,11 @@ function checkPmStatusSize() {
 // ---------------------------------------------------------------------------
 // 13. spec-align.py's contract with the docs it mirrors.
 //
-// Its DIMENSIONS (six) and BUSINESS_DIMENSIONS must be the headings the canonical reference
-// (skills/_shared/ac-dimensions.md, Sofia's persistent fact on v7) tells REFINE to write under
-// '## Technical acceptance criteria' / '## Business acceptance criteria' -- check-pointers
-// rejects any other name, so a drift here blocks every ticket.
+// Its DIMENSIONS (six) and BUSINESS_DIMENSIONS must be the names the canonical reference
+// (skills/_shared/ac-dimensions.md, Sofia's persistent fact on v7) lays out under
+// '## Technical dimensions' / '## Business dimensions', and DECISION_DIMENSIONS the names its
+// `- Decision: <name> — …` block tells REFINE to write in a story's Notes -- check-pointers
+// matches a Decision line by that name, so a drift here blocks every story.
 // ---------------------------------------------------------------------------
 const AC_DIMENSIONS = "skills/_shared/ac-dimensions.md";
 
@@ -2297,14 +2299,18 @@ function pyTuple(src, name) {
 function checkSpecAlignContract() {
   if (!exists(SPEC_ALIGN)) return;
   const src = read(SPEC_ALIGN);
-  const dimsBlock = pyTuple(src, "DIMENSIONS");
-  const bdimsBlock = pyTuple(src, "BUSINESS_DIMENSIONS");
-  if (!dimsBlock || !bdimsBlock) {
-    failures.push(`${SPEC_ALIGN}: DIMENSIONS or BUSINESS_DIMENSIONS is no longer a literal tuple`);
-    return;
+  const tuples = {};
+  for (const name of ["DIMENSIONS", "BUSINESS_DIMENSIONS", "DECISION_DIMENSIONS"]) {
+    const block = pyTuple(src, name);
+    if (!block) {
+      failures.push(`${SPEC_ALIGN}: ${name} is no longer a literal tuple`);
+      return;
+    }
+    tuples[name] = [...block.matchAll(/"([^"]+)"/g)].map((x) => x[1]);
   }
-  const dims = [...dimsBlock.matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-  const bdims = [...bdimsBlock.matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  const dims = tuples.DIMENSIONS;
+  const bdims = tuples.BUSINESS_DIMENSIONS;
+  const ddims = tuples.DECISION_DIMENSIONS;
 
   function promptLayout(file, heading, want) {
     const lines = read(file).split("\n");
@@ -2320,8 +2326,8 @@ function checkSpecAlignContract() {
   }
 
   for (const [file, heading, names, label] of [
-    [AC_DIMENSIONS, "Technical acceptance criteria", dims, "DIMENSIONS"],
-    [AC_DIMENSIONS, "Business acceptance criteria", bdims, "BUSINESS_DIMENSIONS"],
+    [AC_DIMENSIONS, "Technical dimensions", dims, "DIMENSIONS"],
+    [AC_DIMENSIONS, "Business dimensions", bdims, "BUSINESS_DIMENSIONS"],
   ]) {
     const prompt = promptLayout(file, heading, names.length);
     if (prompt === null) {
@@ -2334,8 +2340,29 @@ function checkSpecAlignContract() {
         `${file} lays out [${prompt.join(", ")}]`);
     }
   }
+
+  // The Decision-line block: the first fenced block whose lines are `- Decision: <name> — …`.
+  const text = read(AC_DIMENSIONS);
+  const fence = [...text.matchAll(/^```[^\n]*\n([\s\S]*?)^```/gm)]
+    .map((m) => m[1]).find((b) => /^- Decision: /m.test(b));
+  const decided = fence
+    ? [...fence.matchAll(/^- Decision: (.+?) — /gm)].map((m) => m[1])
+    : null;
+  if (decided === null) {
+    failures.push(`${AC_DIMENSIONS}: no fenced '- Decision: <name> — …' block — ` +
+      `${SPEC_ALIGN} check-pointers reads those lines`);
+  } else if (JSON.stringify(decided) !== JSON.stringify(ddims)) {
+    failures.push(`dimensions differ: ${SPEC_ALIGN} DECISION_DIMENSIONS is ` +
+      `[${ddims.join(", ")}], ${AC_DIMENSIONS} writes Decision lines for [${decided.join(", ")}]`);
+  }
+  const stray = ddims.filter((d) => !dims.includes(d));
+  if (stray.length) {
+    failures.push(`${SPEC_ALIGN}: DECISION_DIMENSIONS names ${stray.join(", ")}, ` +
+      `which DIMENSIONS does not`);
+  }
   if (verbose) console.log(`  spec-align-contract: ` +
-    `${dims.length} technical + ${bdims.length} business dimensions`);
+    `${dims.length} technical + ${bdims.length} business dimensions, ` +
+    `${ddims.length} by Decision line`);
 }
 
 // ---------------------------------------------------------------------------
