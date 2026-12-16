@@ -173,6 +173,7 @@ class TestStore(Project):
         for s in done:
             self.assertRegex(s["command"], r"tickets\.py .*\bmark\b .* done$")
             self.assertIn("close-commit.py plans", s["commit"])
+            self.assertTrue(s["commit"].endswith(f" --ticket {s['ref']}"), s["commit"])
         for n in NEXT_RE.findall(json.dumps(plan)):
             self.assertNotIn("--synced", n)
 
@@ -514,6 +515,23 @@ class TestRetroCommitted(CloseCommit):
         plan.write_text("---\nticket: '1'\nstatus: done\n---\n", encoding="utf-8")
         self.close_commit("plans", "--project-root", str(self.root), "--epic-dir",
                           str(plan.parent.parent))
+        self.assertEqual(self.porcelain(), "")
+
+    def test_each_done_commit_names_its_ticket(self):
+        """The run marks and commits one ticket at a time; two `done` commits of one epic
+        must not share a message."""
+        tdir = self.root / "_bmad-output" / "shop" / "tickets" / "epic-cart" / "tickets"
+        plans = {ref: self.write(f"_bmad-output/shop/tickets/epic-cart/tickets/{ref}-plan.md",
+                                 f"---\nticket: '{ref}'\nstatus: built\n---\n")
+                 for ref in ("1", "2")}
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "built")
+        for ref, plan in plans.items():
+            plan.write_text(f"---\nticket: '{ref}'\nstatus: done\n---\n", encoding="utf-8")
+            self.close_commit("plans", "--project-root", str(self.root), "--epic-dir",
+                              str(tdir.parent), "--ticket", ref)
+        self.assertEqual(self.git("log", "-2", "--format=%s").splitlines(),
+                         ["chore(l3io): epic-cart 2 done", "chore(l3io): epic-cart 1 done"])
         self.assertEqual(self.porcelain(), "")
 
 

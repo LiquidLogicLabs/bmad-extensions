@@ -316,15 +316,15 @@ def main() -> int:
                       "retro_file": retro,
                       "commit": " ".join([*uv(close_commit), "retro", "--project-root", at,
                                           "--retro-file", retro])}]
-            plans_commit = " ".join([*uv(close_commit), "plans", "--project-root", at,
-                                     "--epic-dir", epic_folder])
             for ref in done_refs:
                 if store == "repo":
                     close.append({"kind": "status-done", "ref": ref,
                                   "command": " ".join([*uv(os.path.join(at, *TICKETS_PY)),
                                                        "--project-root", at, "mark", folder,
                                                        ref, "done"]),
-                                  "commit": plans_commit})
+                                  "commit": " ".join([*uv(close_commit), "plans",
+                                                      "--project-root", at, "--epic-dir",
+                                                      epic_folder, "--ticket", ref])})
                 else:
                     close.append({"kind": "status-done", "ref": ref, "store_write": "done",
                                   "then": "mirror", "next": next_cmd(at)})

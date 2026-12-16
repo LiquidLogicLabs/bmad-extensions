@@ -17,9 +17,10 @@ user's own work in the tree is never swept into one of these commits:
         the verdict is the document's frontmatter, the only machine-readable one
         (retro-document.md:9-21). Exit 2 on a missing or unknown verdict.
 
-    close-commit.py plans --project-root R --epic-dir D
+    close-commit.py plans --project-root R --epic-dir D [--ticket REF]
         Every `*-plan.md` under the epic that `tickets.py mark <ref> done` changed. `mark`
-        writes only the plan and leaves committing to its caller (board.md, Status).
+        writes only the plan and leaves committing to its caller (board.md, Status). The
+        run marks and commits one ticket at a time, so REF names it in the message.
 
     close-commit.py state --project-root R
         The project-wide state root (`{output_folder}/l3io/`) of the MAIN checkout. A build
@@ -92,8 +93,8 @@ def cmd_plans(args) -> int:
     plans = []
     for dirpath, _dirs, files in os.walk(epic_dir):
         plans += [os.path.join(dirpath, f) for f in files if f.endswith("-plan.md")]
-    err = commit.commit_paths(args.project_root, sorted(plans),
-                              f"chore(l3io): {os.path.basename(epic_dir)} done")
+    subject = os.path.basename(epic_dir) + (f" {args.ticket}" if args.ticket else "")
+    err = commit.commit_paths(args.project_root, sorted(plans), f"chore(l3io): {subject} done")
     return finish(err, "the plans were marked")
 
 
@@ -133,6 +134,7 @@ def main() -> int:
     p = sub.add_parser("plans", help="the epic's plans `tickets.py mark` changed")
     p.add_argument("--project-root", required=True)
     p.add_argument("--epic-dir", required=True)
+    p.add_argument("--ticket", help="the ticket marked done, named in the commit message")
     p.set_defaults(func=cmd_plans)
     p = sub.add_parser("state", help="the main checkout's project state root")
     p.add_argument("--project-root", required=True)
