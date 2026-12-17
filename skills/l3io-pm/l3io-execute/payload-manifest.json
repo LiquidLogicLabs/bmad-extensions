@@ -36,7 +36,7 @@
     "scripts/pm_status/sidecar/estimate.py": "811de111a130760c6e9abbd4b4ba24daea080cc3702d4acf1c3213dd673acd44",
     "scripts/pm_status/sidecar/lanes.py": "b03b2674612f002eea830ccdf5b9c23c6326c85ab9c7d318ebefe99afaa22c38",
     "scripts/pm_status/sidecar/reconcile.py": "fb14062ad37c9b22fffba44cb90ac3de864ae8dcfdd821c7d9fb70e94ff839a1",
-    "scripts/pm_status/sidecar/verbs.py": "24ea574269bc6a188a9f3e104cd7c4f6802d36ad6e691c158f173c06105c5c75",
+    "scripts/pm_status/sidecar/verbs.py": "380b8379f4fb6d65919b44e75642d23221d12f255ab2e76b7a8dbdf5266ca9dd",
     "scripts/pm_status/verbs/__init__.py": "6170cf85bd74e5043d2be7c4e71d3f1a4112c324ff0e77d57078c49f715aeef4",
     "scripts/spec-align.py": "0b68bed9410a377c4b3ab8234737242e0bed2934a832b556af3f0aa20011d438",
     "steps/execute/step-02-resolve.md": "86e04fc8d714d5a6a133e851615fcdd03d9ac7d7377211af486423c1d7354c13",

@@ -5340,5 +5340,36 @@ class TestTranscriptFallback(Base):
         self.assertIn("in flight", why)
 
 
+class TestPlanFieldTornRead(unittest.TestCase):
+    """v7's tickets.py rewrites a plan by truncating it and then writing it, so a reader
+    can catch it empty or half-written. A torn read must be re-read, not taken as "no
+    status": build-close skips the calibration sample on a plan it cannot read as built."""
+
+    def _reads(self, *texts):
+        from pm_status.sidecar import verbs as sidecar_verbs
+        seq = iter(texts)
+        opened = []
+
+        def fake_open(path, *a, **kw):
+            opened.append(path)
+            return io.StringIO(next(seq))
+        with mock.patch.object(sidecar_verbs, "open", fake_open, create=True), \
+                mock.patch.object(sidecar_verbs.time, "sleep"):
+            value = sidecar_verbs.plan_field("plan.md", "status")
+        return value, len(opened)
+
+    def test_empty_then_partial_then_whole_reads_the_value(self):
+        value, reads = self._reads("", "---\nstatus: buil", "---\nstatus: built\n---\nbody\n")
+        self.assertEqual((value, reads), ("built", 3))
+
+    def test_a_file_without_frontmatter_is_read_once(self):
+        self.assertEqual(self._reads("# Retrospective\n"), (None, 1))
+
+    def test_a_plan_that_stays_torn_gives_up_with_none(self):
+        value, reads = self._reads(*([""] * 20))
+        self.assertIsNone(value)
+        self.assertLess(reads, 20)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -27,6 +27,7 @@ import argparse
 import os
 import re
 import sys
+import time
 
 from .. import metrics, nodes, sidecar, verbs
 from ..core import _die_notfound, _die_usage, _now_iso, append_event
@@ -34,6 +35,8 @@ from ..sidecar import entry_address_args, plan_address_args
 from . import estimate, lanes, reconcile
 
 _FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
+# Pauses between re-reads of a plan that looks mid-rewrite; None ends the last attempt.
+_TORN_READ_DELAYS = (0.01, 0.03, 0.06, 0.1, 0.2, None)
 
 def plan_rel(plan: str, project_root: str) -> str:
     """A plan's path relative to the project root, as event payloads carry it."""
@@ -80,9 +83,18 @@ def _plan_or_die(plan_file: str) -> tuple:
 
 
 def plan_field(plan: str, name: str):
-    """One scalar from a plan's frontmatter, quotes stripped; None when absent."""
-    with open(plan, encoding="utf-8-sig") as fh:
-        m = _FRONTMATTER_RE.match(fh.read())
+    """One scalar from a plan's frontmatter, quotes stripped; None when absent.
+
+    v7's tickets.py rewrites a plan in place (truncate, then write), so a read can land on an
+    empty file or an opening fence with no closing one. That shape is re-read a few times
+    before it counts as absent; a file that does not open with a fence is read once."""
+    for delay in _TORN_READ_DELAYS:
+        with open(plan, encoding="utf-8-sig") as fh:
+            text = fh.read()
+        m = _FRONTMATTER_RE.match(text)
+        if m or not (text.startswith("---") or "---".startswith(text)) or delay is None:
+            break
+        time.sleep(delay)
     if not m:
         return None
     line = re.search(rf"^{re.escape(name)}:\s*['\"]?([^'\"#\n]*?)['\"]?\s*(?:#.*)?$",
