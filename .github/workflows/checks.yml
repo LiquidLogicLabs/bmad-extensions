@@ -1,7 +1,7 @@
 name: checks
 on:
   push:
-    branches: [main]
+    branches: [main, 3.x]
   pull_request:
 
 # Least-privilege, per standards-github-actions.md, which this package SHIPS as a review
@@ -22,6 +22,12 @@ jobs:
         node-version: '24'
         cache: npm
     - uses: astral-sh/setup-uv@v10.4.2
+      with:
+        # PEP-723 headers carry the dependencies, so the scripts are the cache key;
+        # the default glob (requirements, pyproject, uv.lock) matches nothing here.
+        cache-dependency-glob: |
+          skills/**/*.py
+          tests/**/*.py
     # No actions/setup-python step: every Python entry point below is a PEP-723 script
     # invoked through `uv run`, which reads each script's own `requires-python` header and
     # provisions a matching interpreter itself (downloading a managed CPython if the runner's
